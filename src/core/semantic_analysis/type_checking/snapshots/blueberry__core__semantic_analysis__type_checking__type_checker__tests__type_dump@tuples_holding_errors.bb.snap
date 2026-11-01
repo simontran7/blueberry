@@ -1,7 +1,6 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-assertion_line: 1336
-expression: "HirBodyDumper::dump_file_with_types(&db, file)"
+expression: "HirBodyDumper::dump_file(&db, file, DumpTypes::Include)"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/tuples_holding_errors.bb
 ---
 function calling()
@@ -38,7 +37,7 @@ function adding()
 
 diagnostics
   E0425 33..36 'foo': cannot find `foo` in this scope (not found in this scope)
-  E0618 43..47 't(5)': expected function, found `({integer}, {error})` (call expression requires function)
+  E0618 43..47 't(5)': expected function, found `({integer}, {error})` (only functions can be called)
     43..44 't': `t` has type `({integer}, {error})`
   E0425 83..86 'foo': cannot find `foo` in this scope (not found in this scope)
   E0609 103..104 '5': no field `5` on type `({integer}, {error})` (unknown field)

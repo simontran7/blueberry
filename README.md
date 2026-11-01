@@ -1,5 +1,5 @@
 <div align="center">
-  <img width="170px" src="website/blueberry-logo.svg">
+  <img width="170px" src="docs/images/blueberry-logo.svg">
   <h1>blueberry</h1>
   <p>simple and expressive programming language</p>
 </div>
@@ -46,14 +46,6 @@ cd blueberry/
 
 ```bash
 cargo build
-```
-
-## Website
-
-The website is built with `mdbook`. 
-
-```bash
-mdbook serve website --open
 ```
 
 ## Docs

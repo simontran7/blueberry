@@ -1,13 +1,13 @@
 use crate::core::common::diagnostic::{Diagnostic, DiagnosticLabel};
 use crate::core::common::text_range::{AbsoluteTextRange, TextLength};
 use crate::core::semantic_analysis::ast_lowering::nodes::{
-    self, ExpressionHandle, HirNodeRanges, TypeExpressionHandle,
+    self, ExpressionHandle, TypeExpressionHandle,
 };
+use crate::core::semantic_analysis::body;
 use crate::core::semantic_analysis::keys::FunctionKey;
 use crate::core::semantic_analysis::name_resolution::definition_list::Definition;
 use crate::core::semantic_analysis::name_resolution::resolver::{Resolution, ResolveError};
 use crate::core::semantic_analysis::type_checking::inference_table::VariableOrigin;
-use crate::core::semantic_analysis::type_checking::type_checker::BodySemantics;
 use crate::core::semantic_analysis::type_checking::types::{Ty, TyKind};
 use crate::core::syntactic_analysis::cst::ast::AstNode;
 
@@ -21,6 +21,7 @@ pub(crate) enum UnresolvedSemanticDiagnostic<'db> {
     },
     ReturnWithoutValue {
         expression_handle: ExpressionHandle,
+        expected: Ty<'db>,
     },
     UnresolvedPath {
         expression_handle: ExpressionHandle,
@@ -81,7 +82,6 @@ pub(crate) enum UnresolvedSemanticDiagnostic<'db> {
     LiteralOutOfRange {
         expression_handle: ExpressionHandle,
         ty: Ty<'db>,
-        type_range: String,
         suggested_ty: Option<Ty<'db>>,
     },
 }
@@ -101,22 +101,13 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
     pub(crate) fn resolve(
         &self,
         db: &'db dyn crate::Db,
-        body: &nodes::Body<'db>,
-        ranges: &HirNodeRanges,
-        semantics: &BodySemantics<'db>,
         definition: Definition<'db>,
     ) -> Diagnostic {
+        let body = body::hir_of(db, definition);
+        let ranges = body::ranges_of(db, definition);
+        let semantics = body::semantics_of(db, definition);
         let anchor = definition.anchor(db);
-        let range_of = |expression_handle: ExpressionHandle| {
-            ranges.expression_absolute_range(expression_handle, anchor)
-        };
-        let path_text = |expression_handle: ExpressionHandle| match body
-            .store()
-            .expression(expression_handle)
-        {
-            nodes::Expression::Path(path) => Some(path.display(db).to_string()),
-            _ => None,
-        };
+
         match self {
             Self::TypeMismatch {
                 expression_handle,
@@ -124,37 +115,59 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                 found,
                 cause,
             } => {
-                // only a function has a return type to point at
-                let (function_name_range, return_type) = match definition {
-                    Definition::Function(key) => {
+                let kinds = (expected.kind(db), found.kind(db));
+                let expected = expected.display(db);
+                let found = found.display(db);
+                let range = ranges.expression_absolute_range(*expression_handle, anchor);
+                match *cause {
+                    TypeMismatchCause::ImplicitUnitReturn => {
+                        let Definition::Function(key) = definition else {
+                            unreachable!("only a function's body has an implicit return")
+                        };
                         let node = key.to_ast_node(db);
-                        (
-                            node.name().map(|name| name.range()),
-                            node.return_type_annotation()
-                                .map(|annotation| annotation.red().range()),
+                        let return_type_range =
+                            node.return_type_annotation().unwrap().red().range();
+                        Diagnostic::new(
+                            "E0308",
+                            "mismatched types",
+                            return_type_range,
+                            vec![
+                                DiagnosticLabel::primary(
+                                    return_type_range,
+                                    format!("expected `{expected}`, found `()`"),
+                                ),
+                                DiagnosticLabel::secondary(
+                                    // a definition without a name is never collected
+                                    node.name().unwrap().range(),
+                                    "implicitly returns `()` as its body has no tail or `return` expression",
+                                ),
+                            ],
                         )
                     }
-                    Definition::Constant(_) => (None, None),
-                };
-                let expected_type = expected.display(db).to_string();
-                let found_type = found.display(db).to_string();
-                match (*cause, return_type) {
-                    (TypeMismatchCause::ImplicitUnitReturn, Some(return_type_range)) => {
-                        let mut labels = vec![DiagnosticLabel::primary(
-                            return_type_range,
-                            expected_found(&expected_type, "()"),
-                        )];
-                        if let Some(function_name_range) = function_name_range {
-                            labels.push(DiagnosticLabel::secondary(
-                                function_name_range,
-                                "implicitly returns `()` as its body has no tail or `return` expression",
-                            ));
+                    TypeMismatchCause::IfElse { then_branch_handle } => {
+                        let mut then_value_handle = then_branch_handle;
+                        while let nodes::Expression::Block {
+                            tail_handle: Some(tail_handle),
+                            ..
+                        } = body.store().expression(then_value_handle)
+                        {
+                            then_value_handle = *tail_handle;
                         }
-                        Diagnostic::new("E0308", "mismatched types", return_type_range, labels)
-                    }
-                    (TypeMismatchCause::IfElse { then_branch_handle }, _) => {
-                        let then_range = range_of(value_expression(body, then_branch_handle));
-                        let else_range = range_of(value_expression(body, *expression_handle));
+
+                        let mut else_value_handle = *expression_handle;
+                        while let nodes::Expression::Block {
+                            tail_handle: Some(tail_handle),
+                            ..
+                        } = body.store().expression(else_value_handle)
+                        {
+                            else_value_handle = *tail_handle;
+                        }
+
+                        let then_range =
+                            ranges.expression_absolute_range(then_value_handle, anchor);
+                        let else_range =
+                            ranges.expression_absolute_range(else_value_handle, anchor);
+
                         Diagnostic::new(
                             "E0308",
                             "`if` and `else` have incompatible types",
@@ -163,88 +176,101 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                                 DiagnosticLabel::secondary(then_range, "expected because of this"),
                                 DiagnosticLabel::primary(
                                     else_range,
-                                    expected_found(&expected_type, &found_type),
+                                    format!("expected `{expected}`, found `{found}`"),
                                 ),
                             ],
                         )
                     }
-                    (TypeMismatchCause::IfWithoutElse, _) => {
-                        let range = range_of(*expression_handle);
-                        Diagnostic {
-                            notes: Box::new([
-                                "`if` expressions without `else` evaluate to `()`".to_string()
-                            ]),
-                            helps: Box::new([
-                                "consider adding an `else` block that evaluates to the expected type"
-                                    .to_string(),
-                            ]),
-                            ..Diagnostic::new(
-                                "E0317",
-                                "`if` may be missing an `else` clause",
+                    TypeMismatchCause::IfWithoutElse => Diagnostic::new(
+                        "E0317",
+                        "`if` may be missing an `else` clause",
+                        range,
+                        vec![DiagnosticLabel::primary(
+                            range,
+                            format!("expected `{expected}`, found `()`"),
+                        )],
+                    )
+                    .with_note("`if` expressions without `else` evaluate to `()`")
+                    .with_help(
+                        "consider adding an `else` block that evaluates to the expected type",
+                    ),
+                    TypeMismatchCause::General | TypeMismatchCause::ReturnValue => {
+                        let mut diagnostic =
+                            Diagnostic::new("E0308", "mismatched types", range, Vec::new());
+
+                        // we report the lengths rather than the two types, because the difference
+                        // is easier to see
+                        if let (TyKind::Tuple(expected_elements), TyKind::Tuple(found_elements)) =
+                            kinds
+                            && expected_elements.len() != found_elements.len()
+                        {
+                            let expected_length = expected_elements.len();
+                            let found_length = found_elements.len();
+                            diagnostic.labels.push(DiagnosticLabel::primary(
                                 range,
-                                vec![DiagnosticLabel::primary(range, expected_found(&expected_type, "()"))],
-                            )
-                        }
-                    }
-                    (cause, _) => {
-                        let range = range_of(*expression_handle);
-                        let return_type_range = match cause {
-                            TypeMismatchCause::ReturnValue => return_type,
-                            _ => None,
-                        };
-                        let tuple_lengths = match (expected.kind(db), found.kind(db)) {
-                            (TyKind::Tuple(expected_elements), TyKind::Tuple(found_elements))
-                                if expected_elements.len() != found_elements.len() =>
-                            {
-                                Some((expected_elements.len(), found_elements.len()))
-                            }
-                            _ => None,
-                        };
-                        // two tuples of different lengths are told apart by their lengths, which
-                        // are easier to compare than the two types
-                        let message = match tuple_lengths {
-                            Some((expected_length, found_length)) => format!(
-                                "expected a tuple with {expected_length} element{}, found one with \
-                                 {found_length} element{}",
-                                if expected_length == 1 { "" } else { "s" },
-                                if found_length == 1 { "" } else { "s" },
-                            ),
-                            None => expected_found(&expected_type, &found_type),
-                        };
-                        let mut labels = vec![DiagnosticLabel::primary(range, message)];
-                        if let Some(return_type_range) = return_type_range {
-                            labels.push(DiagnosticLabel::secondary(
-                                return_type_range,
                                 format!(
-                                    "expected {} because of return type",
-                                    quote_type(&expected_type)
+                                    "expected a tuple with {expected_length} element{}, found one with \
+                                     {found_length} element{}",
+                                    if expected_length == 1 { "" } else { "s" },
+                                    if found_length == 1 { "" } else { "s" },
                                 ),
                             ));
+
+                            diagnostic.note = Some(format!(
+                                "expected tuple `{expected}`, found tuple `{found}`"
+                            ));
+                        } else {
+                            diagnostic.labels.push(DiagnosticLabel::primary(
+                                range,
+                                format!("expected `{expected}`, found `{found}`"),
+                            ));
                         }
-                        let notes = match tuple_lengths {
-                            Some(_) => Box::new([format!(
-                                "expected tuple {}, found tuple {}",
-                                quote_type(&expected_type),
-                                quote_type(&found_type)
-                            )]) as Box<[String]>,
-                            None => Box::new([]),
-                        };
-                        Diagnostic {
-                            notes,
-                            ..Diagnostic::new("E0308", "mismatched types", range, labels)
+
+                        if *cause == TypeMismatchCause::ReturnValue
+                            && let Definition::Function(key) = definition
+                            && let Some(annotation) = key.to_ast_node(db).return_type_annotation()
+                        {
+                            diagnostic.labels.push(DiagnosticLabel::secondary(
+                                annotation.red().range(),
+                                format!("expected `{expected}` because of return type"),
+                            ));
                         }
+
+                        diagnostic
                     }
                 }
             }
             Self::ReturnWithoutValue {
-                expression_handle, ..
+                expression_handle,
+                expected,
             } => {
-                let range = range_of(*expression_handle);
+                let Definition::Function(key) = definition else {
+                    unreachable!("only a function's body can have a `return`")
+                };
+
+                let expected = expected.display(db);
+                let range = ranges.expression_absolute_range(*expression_handle, anchor);
+                let return_type_range = key
+                    .to_ast_node(db)
+                    .return_type_annotation()
+                    .unwrap()
+                    .red()
+                    .range();
+
                 Diagnostic::new(
                     "E0069",
                     "`return;` in a function whose return type is not `()`",
                     range,
-                    vec![DiagnosticLabel::primary(range, "return type is not `()`")],
+                    vec![
+                        DiagnosticLabel::primary(
+                            range,
+                            format!("expected `{expected}`, found `()`"),
+                        ),
+                        DiagnosticLabel::secondary(
+                            return_type_range,
+                            format!("expected `{expected}` because of return type"),
+                        ),
+                    ],
                 )
             }
             Self::UnresolvedPath {
@@ -255,12 +281,12 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                 else {
                     unreachable!("reported on paths")
                 };
+
                 let segments = path.segments(db);
-                let segment = |index: usize| segments[index].text(db).to_string();
-                let range = range_of(*expression_handle);
+                let range = ranges.expression_absolute_range(*expression_handle, anchor);
                 match *error {
                     ResolveError::Unresolved { .. } if segments.len() == 1 => {
-                        let name = segment(0);
+                        let name = segments[0].text(db).to_string();
                         Diagnostic::new(
                             "E0425",
                             &format!("cannot find `{name}` in this scope"),
@@ -269,7 +295,7 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                         )
                     }
                     ResolveError::Unresolved { segment_index } => {
-                        let name = segment(segment_index);
+                        let name = segments[segment_index].text(db).to_string();
                         let message = format!("use of unresolved module `{name}`");
                         Diagnostic::new(
                             "E0433",
@@ -279,8 +305,8 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                         )
                     }
                     ResolveError::MissingFromModule { segment_index } => {
-                        let name = segment(segment_index);
-                        let module = segment(segment_index - 1);
+                        let name = segments[segment_index].text(db).to_string();
+                        let module = segments[segment_index - 1].text(db).to_string();
                         Diagnostic::new(
                             "E0425",
                             &format!("cannot find `{name}` in module `{module}`"),
@@ -295,8 +321,8 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                         segment_index,
                         found,
                     } => {
-                        let name = segment(segment_index);
-                        let found = match found {
+                        let name = segments[segment_index].text(db).to_string();
+                        let kind = match found {
                             Resolution::Local(_) => "a local variable",
                             Resolution::Function(_) => "a function",
                             Resolution::Constant(_) => "a constant",
@@ -304,7 +330,7 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                                 unreachable!("a module, or a failed import, can be qualified")
                             }
                         };
-                        let message = format!("`{name}` is {found}, not a module");
+                        let message = format!("`{name}` is not a module, but {kind}");
                         Diagnostic::new(
                             "E0433",
                             &format!("failed to resolve: {message}"),
@@ -315,9 +341,25 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                 }
             }
             Self::ExpectedValueFoundModule { expression_handle } => {
-                let kind = value_kind(body, *expression_handle);
-                let name = path_text(*expression_handle).unwrap();
-                let range = range_of(*expression_handle);
+                let nodes::Expression::Path(path) = body.store().expression(*expression_handle)
+                else {
+                    unreachable!("reported on paths")
+                };
+
+                let name = path.display(db).to_string();
+
+                // a module was used as a callee instead of a function
+                let mut kind = "value";
+                for (_, expression) in body.store().expressions() {
+                    if let nodes::Expression::Call { callee_handle, .. } = expression
+                        && *callee_handle == *expression_handle
+                    {
+                        kind = "function";
+                    }
+                }
+
+                let range = ranges.expression_absolute_range(*expression_handle, anchor);
+
                 Diagnostic::new(
                     "E0423",
                     &format!("expected {kind}, found module `{name}`"),
@@ -333,9 +375,15 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                 else {
                     unreachable!("only path type expressions can be unknown")
                 };
-                unknown_type(
-                    &path.display(db).to_string(),
-                    ranges.type_expression_absolute_range(*type_expression_handle, anchor),
+
+                let name = path.display(db);
+                let range = ranges.type_expression_absolute_range(*type_expression_handle, anchor);
+
+                Diagnostic::new(
+                    "E0412",
+                    &format!("cannot find type `{name}` in this scope"),
+                    range,
+                    vec![DiagnosticLabel::primary(range, "not found in this scope")],
                 )
             }
             Self::UnknownField {
@@ -349,10 +397,16 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                 else {
                     unreachable!("reported on named fields")
                 };
-                let field = name.text(db).to_string();
-                let end = range_of(*expression_handle).end();
-                let range = AbsoluteTextRange::new(end - TextLength::new(field.len()), end);
-                let ty = ty.display(db).to_string();
+
+                let name = name.text(db).to_string();
+
+                let end = ranges
+                    .expression_absolute_range(*expression_handle, anchor)
+                    .end();
+                let range = AbsoluteTextRange::new(end - TextLength::new(name.len()), end);
+
+                let ty = ty.display(db);
+
                 if *is_primitive {
                     Diagnostic::new(
                         "E0610",
@@ -363,7 +417,7 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                 } else {
                     Diagnostic::new(
                         "E0609",
-                        &format!("no field `{field}` on type `{ty}`"),
+                        &format!("no field `{name}` on type `{ty}`"),
                         range,
                         vec![DiagnosticLabel::primary(range, "unknown field")],
                     )
@@ -375,19 +429,28 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                 else {
                     unreachable!("reported on calls")
                 };
-                let found = found.display(db).to_string();
-                let callee = match path_text(*callee_handle) {
-                    Some(name) => format!("`{name}` has type `{found}`"),
-                    None => format!("this expression has type `{found}`"),
+
+                let found = found.display(db);
+
+                let callee = match body.store().expression(*callee_handle) {
+                    nodes::Expression::Path(path) => {
+                        format!("`{}` has type `{found}`", path.display(db))
+                    }
+                    _ => format!("this expression has type `{found}`"),
                 };
-                let call_range = range_of(*call_handle);
+
+                let call_range = ranges.expression_absolute_range(*call_handle, anchor);
+
                 Diagnostic::new(
                     "E0618",
                     &format!("expected function, found `{found}`"),
                     call_range,
                     vec![
-                        DiagnosticLabel::secondary(range_of(*callee_handle), callee),
-                        DiagnosticLabel::primary(call_range, "call expression requires function"),
+                        DiagnosticLabel::secondary(
+                            ranges.expression_absolute_range(*callee_handle, anchor),
+                            callee,
+                        ),
+                        DiagnosticLabel::primary(call_range, "only functions can be called"),
                     ],
                 )
             }
@@ -403,8 +466,9 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                 else {
                     unreachable!("reported on calls")
                 };
+
                 let argument_handles = body.store().expression_handles(*argument_run);
-                let callee_range = range_of(*callee_handle);
+                let callee_range = ranges.expression_absolute_range(*callee_handle, anchor);
                 let mut labels = vec![DiagnosticLabel::unlabeled(callee_range)];
                 if parameters.len() < argument_handles.len() {
                     for (index, &argument_handle) in
@@ -412,7 +476,7 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                     {
                         let ty = semantics.expression_type(argument_handle).display(db);
                         labels.push(DiagnosticLabel::secondary(
-                            range_of(argument_handle),
+                            ranges.expression_absolute_range(argument_handle, anchor),
                             format!("unexpected argument #{} of type `{ty}`", index + 1),
                         ));
                     }
@@ -422,33 +486,33 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                     {
                         let ty = parameter.display(db);
                         labels.push(DiagnosticLabel::secondary(
-                            range_of(*call_handle),
+                            ranges.expression_absolute_range(*call_handle, anchor),
                             format!("argument #{} of type `{ty}` is missing", index + 1),
                         ));
                     }
                 }
+
                 // Only a definition in the same file can be shown alongside the call.
-                let definition_range = function
-                    .filter(|function| function.file(db) == definition.file(db))
-                    .and_then(|function| function.to_ast_node(db).name())
-                    .map(|name| name.range());
-                if let Some(definition_range) = definition_range {
+                if let Some(function) = function
+                    && function.file(db) == definition.file(db)
+                    && let Some(name) = function.to_ast_node(db).name()
+                {
                     labels.push(DiagnosticLabel::secondary(
-                        definition_range,
+                        name.range(),
                         "function defined here",
                     ));
                 }
+
+                let expected = parameters.len();
+                let found = argument_handles.len();
+
                 Diagnostic::new(
                     "E0061",
                     &format!(
-                        "this function takes {} but {} {} supplied",
-                        count(parameters.len(), "argument"),
-                        count(argument_handles.len(), "argument"),
-                        if argument_handles.len() == 1 {
-                            "was"
-                        } else {
-                            "were"
-                        },
+                        "this function takes {expected} argument{} but {found} argument{} {} supplied",
+                        if expected == 1 { "" } else { "s" },
+                        if found == 1 { "" } else { "s" },
+                        if found == 1 { "was" } else { "were" },
                     ),
                     callee_range,
                     labels,
@@ -465,23 +529,23 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                     nodes::UnaryOperator::Not => "not",
                 };
                 let found = found.display(db);
-                let range = range_of(*expression_handle);
-                Diagnostic {
-                    notes: if *is_unsigned {
-                        Box::new(["unsigned values cannot be negated".to_string()])
-                    } else {
-                        Box::new([])
-                    },
-                    ..Diagnostic::new(
-                        "E0600",
-                        &format!("cannot apply unary operator `{operator}` to type `{found}`"),
+                let range = ranges.expression_absolute_range(*expression_handle, anchor);
+
+                let mut diagnostic = Diagnostic::new(
+                    "E0600",
+                    &format!("cannot apply unary operator `{operator}` to type `{found}`"),
+                    range,
+                    vec![DiagnosticLabel::primary(
                         range,
-                        vec![DiagnosticLabel::primary(
-                            range,
-                            format!("cannot apply unary operator `{operator}`"),
-                        )],
-                    )
+                        format!("cannot apply unary operator `{operator}`"),
+                    )],
+                );
+
+                if *is_unsigned {
+                    diagnostic = diagnostic.with_note("unsigned values cannot be negated");
                 }
+
+                diagnostic
             }
             Self::BinaryOperatorCannotBeApplied {
                 expression_handle,
@@ -497,9 +561,11 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                 else {
                     unreachable!("reported on binary operations")
                 };
+
                 let lhs = lhs.display(db).to_string();
                 let rhs = rhs.display(db).to_string();
-                let range = range_of(*expression_handle);
+                let range = ranges.expression_absolute_range(*expression_handle, anchor);
+
                 let message = match operator {
                     nodes::BinaryOperator::Add => format!("cannot add `{rhs}` to `{lhs}`"),
                     nodes::BinaryOperator::Sub => format!("cannot subtract `{rhs}` from `{lhs}`"),
@@ -508,16 +574,25 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                     nodes::BinaryOperator::Mod => {
                         format!("cannot calculate the remainder of `{lhs}` divided by `{rhs}`")
                     }
-                    _ => unreachable!("only arithmetic operators need integer operands"),
+                    _ => unreachable!(
+                        "`coerce_or_report` reports mismatches for non-arithmetic operators"
+                    ),
                 };
+
                 Diagnostic::new(
                     "E0369",
                     &message,
                     range,
                     vec![
                         DiagnosticLabel::unlabeled(range),
-                        DiagnosticLabel::secondary(range_of(*lhs_handle), lhs),
-                        DiagnosticLabel::secondary(range_of(*rhs_handle), rhs),
+                        DiagnosticLabel::secondary(
+                            ranges.expression_absolute_range(*lhs_handle, anchor),
+                            lhs,
+                        ),
+                        DiagnosticLabel::secondary(
+                            ranges.expression_absolute_range(*rhs_handle, anchor),
+                            rhs,
+                        ),
                     ],
                 )
             }
@@ -525,7 +600,7 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                 assignment_handle,
                 target_handle,
             } => {
-                let range = range_of(*assignment_handle);
+                let range = ranges.expression_absolute_range(*assignment_handle, anchor);
                 Diagnostic::new(
                     "E0070",
                     "invalid left-hand side of assignment",
@@ -533,14 +608,14 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                     vec![
                         DiagnosticLabel::unlabeled(range),
                         DiagnosticLabel::secondary(
-                            range_of(*target_handle),
+                            ranges.expression_absolute_range(*target_handle, anchor),
                             "cannot assign to this expression",
                         ),
                     ],
                 )
             }
             Self::BreakOutsideOfLoop { expression_handle } => {
-                let range = range_of(*expression_handle);
+                let range = ranges.expression_absolute_range(*expression_handle, anchor);
                 Diagnostic::new(
                     "E0268",
                     "`break` outside of a loop",
@@ -552,7 +627,7 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                 )
             }
             Self::ContinueOutsideOfLoop { expression_handle } => {
-                let range = range_of(*expression_handle);
+                let range = ranges.expression_absolute_range(*expression_handle, anchor);
                 Diagnostic::new(
                     "E0268",
                     "`continue` outside of a loop",
@@ -564,25 +639,20 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                 )
             }
             Self::BreakWithValueFromWhile { expression_handle } => {
-                let range = range_of(*expression_handle);
-                Diagnostic {
-                    helps: Box::new([
-                        "use `break` on its own without a value inside this `while` loop"
-                            .to_string(),
-                    ]),
-                    ..Diagnostic::new(
-                        "E0571",
-                        "`break` with value from a `while` loop",
+                let range = ranges.expression_absolute_range(*expression_handle, anchor);
+                Diagnostic::new(
+                    "E0571",
+                    "`break` with value from a `while` loop",
+                    range,
+                    vec![DiagnosticLabel::primary(
                         range,
-                        vec![DiagnosticLabel::primary(
-                            range,
-                            "can only break with a value inside `loop`",
-                        )],
-                    )
-                }
+                        "can only break with a value inside `loop`",
+                    )],
+                )
+                .with_help("use `break` on its own without a value inside this `while` loop")
             }
             Self::ReturnOutsideFunction { expression_handle } => {
-                let range = range_of(*expression_handle);
+                let range = ranges.expression_absolute_range(*expression_handle, anchor);
                 Diagnostic::new(
                     "E0572",
                     "return statement outside of function body",
@@ -594,7 +664,7 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                 expression_handle,
                 origin,
             } => {
-                let range = range_of(*expression_handle);
+                let range = ranges.expression_absolute_range(*expression_handle, anchor);
                 match origin {
                     VariableOrigin::LocalBinding(binding_handle) => {
                         let name = body.store().local_binding(*binding_handle).name().text(db);
@@ -617,7 +687,7 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                         )
                     }
                     VariableOrigin::Expression(origin_handle) => {
-                        let origin_range = range_of(*origin_handle);
+                        let origin_range = ranges.expression_absolute_range(*origin_handle, anchor);
                         let mut labels = vec![DiagnosticLabel::primary(
                             range,
                             "type must be known at this point",
@@ -635,96 +705,32 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
             Self::LiteralOutOfRange {
                 expression_handle,
                 ty,
-                type_range,
                 suggested_ty,
             } => {
-                let range = range_of(*expression_handle);
-                let literal = &definition.file(db).contents(db)[std::ops::Range::from(range)];
+                let value_range = ty.integer_range(db).unwrap();
+                let text_range = ranges.expression_absolute_range(*expression_handle, anchor);
+                let literal = &definition.file(db).contents(db)[text_range];
                 let ty = ty.display(db);
-                Diagnostic {
-                    notes: Box::new([format!(
-                        "the literal `{literal}` does not fit into the type `{ty}` whose range is `{type_range}`"
-                    )]),
-                    helps: suggested_ty
-                        .iter()
-                        .map(|suggested_ty| {
-                            format!(
-                                "consider using the type `{}` instead",
-                                suggested_ty.display(db)
-                            )
-                        })
-                        .collect(),
-                    ..Diagnostic::new(
-                        "E0103",
-                        &format!("literal out of range for `{ty}`"),
-                        range,
-                        vec![DiagnosticLabel::unlabeled(range)],
-                    )
+
+                let mut diagnostic = Diagnostic::new(
+                    "E0103",
+                    &format!("literal out of range for `{ty}`"),
+                    text_range,
+                    vec![DiagnosticLabel::unlabeled(text_range)],
+                )
+                .with_note(format!(
+                    "the literal `{literal}` does not fit into the type `{ty}` whose range is `{value_range:?}`"
+                ));
+
+                if let Some(suggested_ty) = suggested_ty {
+                    diagnostic = diagnostic.with_help(format!(
+                        "consider using the type `{}` instead",
+                        suggested_ty.display(db)
+                    ));
                 }
+
+                diagnostic
             }
         }
     }
-}
-
-/// An unknown type can be in a signature or in a body, which are reported from different places.
-pub(crate) fn unknown_type(name: &str, range: AbsoluteTextRange) -> Diagnostic {
-    Diagnostic::new(
-        "E0412",
-        &format!("cannot find type `{name}` in this scope"),
-        range,
-        vec![DiagnosticLabel::primary(range, "not found in this scope")],
-    )
-}
-
-pub(crate) fn unresolved_import(path: &[String], range: AbsoluteTextRange) -> Diagnostic {
-    let label = match path.split_last() {
-        Some((name, [])) => format!("no `{name}` in the root"),
-        Some((name, parent)) => format!("no `{name}` in `{}`", parent.join("::")),
-        None => unreachable!("an import path has at least one segment"),
-    };
-    Diagnostic::new(
-        "E0432",
-        &format!("unresolved import `{}`", path.join("::")),
-        range,
-        vec![DiagnosticLabel::primary(range, label)],
-    )
-}
-
-fn value_expression(
-    body: &nodes::Body<'_>,
-    expression_handle: ExpressionHandle,
-) -> ExpressionHandle {
-    match body.store().expression(expression_handle) {
-        nodes::Expression::Block {
-            tail_handle: Some(tail_handle),
-            ..
-        } => value_expression(body, *tail_handle),
-        _ => expression_handle,
-    }
-}
-
-fn value_kind(body: &nodes::Body<'_>, expression_handle: ExpressionHandle) -> &'static str {
-    let is_callee = body.store().expressions().map(|(_, expression)| expression).any(|other| {
-        matches!(other, nodes::Expression::Call { callee_handle, .. } if *callee_handle == expression_handle)
-    });
-    if is_callee { "function" } else { "value" }
-}
-
-fn expected_found(expected: &str, found: &str) -> String {
-    format!(
-        "expected {}, found {}",
-        quote_type(expected),
-        quote_type(found)
-    )
-}
-
-fn quote_type(ty: &str) -> String {
-    match ty {
-        "{integer}" => "integer".to_string(),
-        _ => format!("`{ty}`"),
-    }
-}
-
-fn count(n: usize, noun: &str) -> String {
-    format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
 }

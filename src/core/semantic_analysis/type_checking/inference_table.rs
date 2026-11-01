@@ -226,16 +226,13 @@ impl<'db> InferenceTable<'db> {
                     r#return: found_return,
                 },
             ) if expected_parameters.len() == found_parameters.len() => {
-                let pairs: Vec<_> = expected_parameters
-                    .iter()
-                    .copied()
-                    .zip(found_parameters.iter().copied())
-                    .chain([(*expected_return, *found_return)])
-                    .collect();
-                for (expected_part, found_part) in pairs {
-                    self.unify(expected_part, found_part)
+                for (expected_part, found_part) in expected_parameters.iter().zip(found_parameters)
+                {
+                    self.unify(*expected_part, *found_part)
                         .map_err(|_| TypeMismatch { expected, found })?;
                 }
+                self.unify(*expected_return, *found_return)
+                    .map_err(|_| TypeMismatch { expected, found })?;
                 Ok(())
             }
 

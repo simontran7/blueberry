@@ -1,16 +1,16 @@
-use std::ops::{Add, AddAssign, Range, Sub};
+use std::ops::{Add, AddAssign, Index, Range, Sub};
 
 /// A position in a file: the number of bytes before it.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub(crate) struct TextOffset(u32);
+pub struct TextOffset(u32);
 
 /// An amount of text, in bytes: a node's width, say, or the distance between two offsets.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub(crate) struct TextLength(u32);
+pub struct TextLength(u32);
 
 /// A range of a file, from its start.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub(crate) struct AbsoluteTextRange {
+pub struct AbsoluteTextRange {
     start: TextOffset,
     end: TextOffset,
 }
@@ -30,7 +30,7 @@ impl AbsoluteTextRange {
         Self { start, end }
     }
 
-    pub(crate) fn start(self) -> TextOffset {
+    pub fn start(self) -> TextOffset {
         self.start
     }
 
@@ -65,6 +65,14 @@ impl From<AbsoluteTextRange> for Range<usize> {
 impl From<&AbsoluteTextRange> for Range<usize> {
     fn from(range: &AbsoluteTextRange) -> Self {
         Range::from(*range)
+    }
+}
+
+impl Index<AbsoluteTextRange> for str {
+    type Output = str;
+
+    fn index(&self, range: AbsoluteTextRange) -> &str {
+        &self[Range::from(range)]
     }
 }
 

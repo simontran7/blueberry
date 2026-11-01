@@ -1,7 +1,6 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-assertion_line: 1336
-expression: "HirBodyDumper::dump_file_with_types(&db, file)"
+expression: "HirBodyDumper::dump_file(&db, file, DumpTypes::Include)"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/calls.bb
 ---
 function add(a: I64, b: I64) -> I64
@@ -60,5 +59,5 @@ function not_a_function()
 diagnostics
   E0282 278..279 'f': type annotations needed (consider giving `f` an explicit type)
     295..296 'f': type must be known at this point
-  E0618 347..354 'x(true)': expected function, found `{integer}` (call expression requires function)
+  E0618 347..354 'x(true)': expected function, found `{integer}` (only functions can be called)
     347..348 'x': `x` has type `{integer}`

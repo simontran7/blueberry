@@ -108,15 +108,12 @@ impl<'a, 'db> MirBodyDumper<'a, 'db> {
 
         let parameters = self.body.cfg.block(block).parameters();
         if !parameters.is_empty() {
-            let rendered = parameters
-                .iter()
-                .map(|&parameter| {
-                    let ty = self.body.cfg.value(parameter).ty();
-                    format!("v{}: {}", parameter.index(), ty.display(self.db))
-                })
-                .collect::<Vec<_>>()
-                .join(", ");
-            write!(out, "({rendered})")?;
+            let mut rendered = Vec::new();
+            for &parameter in parameters {
+                let ty = self.body.cfg.value(parameter).ty();
+                rendered.push(format!("v{}: {}", parameter.index(), ty.display(self.db)));
+            }
+            write!(out, "({})", rendered.join(", "))?;
         }
         writeln!(out, ":")
     }

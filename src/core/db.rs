@@ -1,6 +1,6 @@
 #[salsa::db]
 #[derive(Default)]
-pub(crate) struct BlueberryDatabase {
+pub struct BlueberryDatabase {
     storage: salsa::Storage<Self>,
 }
 

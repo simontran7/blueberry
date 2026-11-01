@@ -1,5 +1,5 @@
 mod common;
-pub(crate) mod compiler;
+pub mod compiler;
 mod db;
 mod lexical_analysis;
 mod mir_construction;

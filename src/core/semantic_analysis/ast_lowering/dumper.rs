@@ -10,7 +10,8 @@ use crate::core::semantic_analysis::name_resolution::definition_list::Definition
 use crate::core::semantic_analysis::type_checking::type_checker::BodySemantics;
 use crate::core::semantic_analysis::{
     all_definitions_of, block_definitions_of, body, definition_diagnostics_of,
-    import_diagnostics_of, signature, top_level_definitions_of,
+    duplicate_definition_diagnostics_of, import_diagnostics_of, signature,
+    top_level_definitions_of,
 };
 use crate::core::source_file_key::SourceFileKey;
 
@@ -72,15 +73,14 @@ impl<'db> HirBodyDumper<'db> {
 
     fn diagnostics(&self, file: SourceFileKey) -> String {
         let mut diagnostics = import_diagnostics_of(self.db, file);
-        diagnostics.extend(
-            all_definitions_of(self.db, file)
-                .into_iter()
-                .flat_map(|definition| {
-                    definition_diagnostics_of(self.db, definition)
-                        .iter()
-                        .cloned()
-                }),
-        );
+        diagnostics.extend(duplicate_definition_diagnostics_of(self.db, file));
+        for definition in all_definitions_of(self.db, file) {
+            diagnostics.extend(
+                definition_diagnostics_of(self.db, definition)
+                    .iter()
+                    .cloned(),
+            );
+        }
         diagnostics.sort_by_key(|diagnostic| diagnostic.range.start());
         let mut out = String::new();
         if !diagnostics.is_empty() {
@@ -120,26 +120,23 @@ impl<'db> HirBodyDumper<'db> {
                         )
                     })
                     .collect();
-                let returns =
-                    function
-                        .return_type_annotation
-                        .map_or_else(String::new, |annotation_handle| {
-                            format!(
-                                " -> {}",
-                                store.display_type_expression(annotation_handle, self.db)
-                            )
-                        });
+                let returns = match function.return_type_annotation {
+                    Some(annotation_handle) => format!(
+                        " -> {}",
+                        store.display_type_expression(annotation_handle, self.db)
+                    ),
+                    None => String::new(),
+                };
                 format!("function {name}({}){returns}", parameters.join(", "))
             }
             nodes::SignatureKind::Constant(constant) => {
-                let ty = constant
-                    .annotation
-                    .map_or_else(String::new, |annotation_handle| {
-                        format!(
-                            ": {}",
-                            store.display_type_expression(annotation_handle, self.db)
-                        )
-                    });
+                let ty = match constant.annotation {
+                    Some(annotation_handle) => format!(
+                        ": {}",
+                        store.display_type_expression(annotation_handle, self.db)
+                    ),
+                    None => String::new(),
+                };
                 format!("constant {name}{ty}")
             }
         };
@@ -398,10 +395,10 @@ impl<'db> HirBodyDumper<'db> {
                 .unwrap();
             }
         }
-        for note in &diagnostic.notes {
+        if let Some(note) = &diagnostic.note {
             writeln!(line, "    note: {note}").unwrap();
         }
-        for help in &diagnostic.helps {
+        if let Some(help) = &diagnostic.help {
             writeln!(line, "    help: {help}").unwrap();
         }
         line
@@ -416,7 +413,7 @@ impl<'db> HirBodyDumper<'db> {
     }
 
     fn text(&self, range: AbsoluteTextRange) -> String {
-        let text = self.source[std::ops::Range::from(range)]
+        let text = self.source[range]
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ");

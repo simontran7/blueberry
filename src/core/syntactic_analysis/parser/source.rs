@@ -13,12 +13,14 @@ pub(crate) struct Source {
 
 impl Source {
     pub(crate) fn new(tokens: &TokenStream) -> Self {
-        let (kinds, token_indices): (Vec<_>, Vec<_>) = tokens
-            .kinds()
-            .enumerate()
-            .filter(|(_, kind)| !kind.is_trivia())
-            .map(|(index, kind)| (kind, index))
-            .unzip();
+        let mut kinds = Vec::new();
+        let mut token_indices = Vec::new();
+        for (index, kind) in tokens.kinds().enumerate() {
+            if !kind.is_trivia() {
+                kinds.push(kind);
+                token_indices.push(index);
+            }
+        }
         Self {
             kinds: kinds.into_boxed_slice(),
             token_indices: token_indices.into_boxed_slice(),

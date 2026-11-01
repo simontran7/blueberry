@@ -27,17 +27,18 @@ impl<'db> SignatureLowerer<'db> {
     ) -> (nodes::Signature<'db>, HirNodeRanges) {
         let name = self.lower_name(function.name());
 
-        let parameter_annotation_handles = function
-            .parameter_list()
-            .into_iter()
-            .flat_map(|list| list.parameters().collect::<Vec<_>>())
-            .map(|parameter| match parameter.type_annotation() {
-                Some(annotation) => self.lower_type_expression(&annotation),
-                None => self
-                    .builder
-                    .add_type_expression(nodes::TypeExpression::Error, parameter.red()),
-            })
-            .collect();
+        let mut parameter_annotation_handles = Vec::new();
+        if let Some(parameter_list) = function.parameter_list() {
+            for parameter in parameter_list.parameters() {
+                let annotation_handle = match parameter.type_annotation() {
+                    Some(annotation) => self.lower_type_expression(&annotation),
+                    None => self
+                        .builder
+                        .add_type_expression(nodes::TypeExpression::Error, parameter.red()),
+                };
+                parameter_annotation_handles.push(annotation_handle);
+            }
+        }
 
         let return_type_annotation = function
             .return_type_annotation()
@@ -48,7 +49,7 @@ impl<'db> SignatureLowerer<'db> {
             name,
             store,
             kind: nodes::SignatureKind::Function(nodes::FunctionSignature {
-                parameter_annotation_handles,
+                parameter_annotation_handles: parameter_annotation_handles.into_boxed_slice(),
                 return_type_annotation,
             }),
         };

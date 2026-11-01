@@ -162,7 +162,9 @@ impl Parser {
         self.require(TokenKind::Colon);
         self.parse_type_expression();
         self.require(TokenKind::Equal);
-        let _ = self.parse_expression(Self::MIN_BINDING_POWER);
+        if self.parse_expression(Self::MIN_BINDING_POWER).is_none() {
+            self.record_diagnostic("expression");
+        }
         self.require(TokenKind::Semicolon);
 
         self.close(marker, SyntaxKind::ConstantDefinition);
@@ -248,7 +250,9 @@ impl Parser {
             self.parse_type_expression();
         }
         self.require(TokenKind::Equal);
-        let _ = self.parse_expression(Self::MIN_BINDING_POWER);
+        if self.parse_expression(Self::MIN_BINDING_POWER).is_none() {
+            self.record_diagnostic("expression");
+        }
         self.require(TokenKind::Semicolon);
 
         self.close(marker, SyntaxKind::LetStatement);
@@ -403,6 +407,8 @@ impl Parser {
         self.require(TokenKind::Loop);
         if self.cursor.at(TokenKind::OpenBrace) {
             self.parse_block();
+        } else {
+            self.record_diagnostic("block");
         }
 
         self.close(marker, SyntaxKind::InfiniteLoop)
@@ -413,9 +419,13 @@ impl Parser {
         let marker = self.open();
 
         self.require(TokenKind::While);
-        let _ = self.parse_expression(Self::MIN_BINDING_POWER);
+        if self.parse_expression(Self::MIN_BINDING_POWER).is_none() {
+            self.record_diagnostic("expression");
+        }
         if self.cursor.at(TokenKind::OpenBrace) {
             self.parse_block();
+        } else {
+            self.record_diagnostic("block");
         }
 
         self.close(marker, SyntaxKind::WhileLoop)
@@ -426,15 +436,21 @@ impl Parser {
         let marker = self.open();
 
         self.require(TokenKind::If);
-        let _ = self.parse_expression(Self::MIN_BINDING_POWER);
+        if self.parse_expression(Self::MIN_BINDING_POWER).is_none() {
+            self.record_diagnostic("expression");
+        }
         if self.cursor.at(TokenKind::OpenBrace) {
             self.parse_block();
+        } else {
+            self.record_diagnostic("block");
         }
         if self.eat(TokenKind::Else) {
             if self.cursor.at(TokenKind::If) {
                 self.parse_if();
             } else if self.cursor.at(TokenKind::OpenBrace) {
                 self.parse_block();
+            } else {
+                self.record_diagnostic("block");
             }
         }
 
@@ -447,7 +463,9 @@ impl Parser {
 
         let ((), rbp) = self.cursor.peek().prefix_binding_power().unwrap();
         self.advance();
-        let _ = self.parse_expression(rbp);
+        if self.parse_expression(rbp).is_none() {
+            self.record_diagnostic("expression");
+        }
 
         self.close(marker, SyntaxKind::UnaryOperation)
     }
@@ -475,7 +493,9 @@ impl Parser {
         let marker = self.open_before(lhs);
         let op_kind = self.cursor.peek();
         self.advance();
-        let _ = self.parse_expression(rbp);
+        if self.parse_expression(rbp).is_none() {
+            self.record_diagnostic("expression");
+        }
         let kind = if op_kind == TokenKind::Equal {
             SyntaxKind::Assignment
         } else {
@@ -644,10 +664,8 @@ impl Parser {
 
     fn record_diagnostic(&mut self, expected: &str) {
         let index = self.diagnostics.len();
-        self.diagnostics.push(UnresolvedSyntaxDiagnostic::new(
-            expected.to_string(),
-            self.cursor.peek().to_string(),
-        ));
+        self.diagnostics
+            .push(UnresolvedSyntaxDiagnostic::new(expected.to_string()));
         self.sink.push(Event::AddDiagnostic {
             index,
             token_index: self.cursor.source.token_index(self.cursor.index),

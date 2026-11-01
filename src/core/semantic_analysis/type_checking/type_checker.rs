@@ -353,12 +353,12 @@ impl<'a, 'db> TypeChecker<'a, 'db> {
         let resolution = self
             .scopes
             .resolver_for(expression_handle)
-            .resolve_path(self.db, path)
-            .inspect(|&resolution| {
-                self.result
-                    .path_resolutions
-                    .add(expression_handle, resolution);
-            });
+            .resolve_path(self.db, path);
+        if let Ok(resolution) = resolution {
+            self.result
+                .path_resolutions
+                .add(expression_handle, resolution);
+        }
 
         // return the path's type (if any)
         match resolution {
@@ -722,10 +722,13 @@ impl<'a, 'db> TypeChecker<'a, 'db> {
             LoopKind::Loop(funnel) => Expectation::Type(funnel.expected),
             LoopKind::While => Expectation::None,
         };
-        let value = value_handle.map(|value_handle| {
-            let value_ty = self.check_expression(value_handle, value_expectation);
-            (value_handle, value_ty)
-        });
+        let value = match value_handle {
+            Some(value_handle) => {
+                let value_ty = self.check_expression(value_handle, value_expectation);
+                Some((value_handle, value_ty))
+            }
+            None => None,
+        };
 
         let Some(frame) = self.loop_frames.last_mut() else {
             unreachable!("the `break` is inside a loop, as checked above");
@@ -794,13 +797,13 @@ impl<'a, 'db> TypeChecker<'a, 'db> {
             Some(value_handle) => self.check_return_value(value_handle), // `return e`: `e` is checked with the return type, and poured into the return funnel
             None => {
                 // bare `return`: returns `()`, so `()` is poured into the return funnel
-                if return_funnel
-                    .pour(self.db, &mut self.inference, Ty::unit(self.db))
-                    .is_err()
+                if let Err(mismatch) =
+                    return_funnel.pour(self.db, &mut self.inference, Ty::unit(self.db))
                 {
                     self.result
                         .add_diagnostic(UnresolvedSemanticDiagnostic::ReturnWithoutValue {
                             expression_handle,
+                            expected: self.inference.zonk(mismatch.expected),
                         });
                 }
             }
@@ -1166,7 +1169,6 @@ impl<'a, 'db> TypeChecker<'a, 'db> {
                             literal.literal_handle
                         },
                         ty,
-                        type_range: format!("{}..={}", range.start(), range.end()),
                         suggested_ty: ty.wider_integer_type(self.db, value),
                     });
             }

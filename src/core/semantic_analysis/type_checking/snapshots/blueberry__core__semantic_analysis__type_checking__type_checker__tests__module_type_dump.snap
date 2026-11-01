@@ -1,7 +1,6 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-assertion_line: 1347
-expression: "HirBodyDumper::dump_file_with_types(&db, file)"
+expression: "HirBodyDumper::dump_file(&db, file, DumpTypes::Include)"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/modules/qualified_paths/main.bb
 ---
 function unit_area() -> I32
@@ -50,8 +49,8 @@ diagnostics
   E0425 182..194 'circle::nope': cannot find `nope` in module `circle` (not found in `circle`)
   E0425 200..215 'circle::missing': cannot find `missing` in module `circle` (not found in `circle`)
   E0423 256..262 'circle': expected value, found module `circle` (not a value)
-  E0433 276..288 'unit_area::x': failed to resolve: `unit_area` is a function, not a module (`unit_area` is a function, not a module)
-  E0433 302..306 'x::y': failed to resolve: `x` is a local variable, not a module (`x` is a local variable, not a module)
+  E0433 276..288 'unit_area::x': failed to resolve: `unit_area` is not a module, but a function (`unit_area` is not a module, but a function)
+  E0433 302..306 'x::y': failed to resolve: `x` is not a module, but a local variable (`x` is not a module, but a local variable)
   E0425 320..324 'area': cannot find `area` in this scope (not found in this scope)
   E0070 333..347 'circle::PI = 4': invalid left-hand side of assignment
     333..343 'circle::PI': cannot assign to this expression

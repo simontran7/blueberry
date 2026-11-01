@@ -397,13 +397,17 @@ impl RedNodeTag {
     }
 
     pub(crate) fn to_red_node(self, root: &RedNode) -> Option<RedNode> {
-        std::iter::successors(Some(root.clone()), |node| {
-            node.children().find_map(|child| match child {
+        let mut node = root.clone();
+        loop {
+            if node.kind() == self.kind && node.range() == self.range {
+                return Some(node);
+            }
+            let child = node.children().find_map(|child| match child {
                 RedChild::Node(child) if child.range().contains(self.range) => Some(child),
                 _ => None,
-            })
-        })
-        .find(|node| node.kind() == self.kind && node.range() == self.range)
+            })?;
+            node = child;
+        }
     }
 }
 
@@ -422,10 +426,11 @@ impl Iterator for SiblingsIter {
             RedChild::Token(token) => (token.index, token.offset, token.green.width()),
         };
 
-        self.current = parent.and_then(|parent| {
-            let sibling_green = parent.green.children().get(index as usize + 1)?;
+        if let Some(parent) = parent
+            && let Some(sibling_green) = parent.green.children().get(index as usize + 1)
+        {
             let sibling_offset = offset + width;
-            Some(match sibling_green {
+            self.current = Some(match sibling_green {
                 GreenChild::Node(node) => RedChild::Node(RedNode {
                     parent: Some(Arc::clone(&parent)),
                     green: Arc::clone(node),
@@ -438,8 +443,8 @@ impl Iterator for SiblingsIter {
                     index: index + 1,
                     offset: sibling_offset,
                 }),
-            })
-        });
+            });
+        }
 
         Some(current)
     }

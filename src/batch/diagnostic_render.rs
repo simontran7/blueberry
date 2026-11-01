@@ -1,6 +1,5 @@
 use ariadne::{Color, Label, Report, ReportKind, Source};
-
-use crate::core::compiler::{Diagnostic, LabelKind};
+use blueberry::core::compiler::{Diagnostic, LabelKind};
 
 pub(crate) fn render_diagnostic(diagnostic: Diagnostic, filename: &str, source: &str) {
     let mut report = Report::build(
@@ -23,12 +22,11 @@ pub(crate) fn render_diagnostic(diagnostic: Diagnostic, filename: &str, source: 
         report = report.with_label(ariadne_label);
     }
 
-    // ariadne 0.4 keeps a single note and a single help per report
-    if !diagnostic.notes.is_empty() {
-        report = report.with_note(diagnostic.notes.join("\n"));
+    if let Some(note) = diagnostic.note {
+        report = report.with_note(note);
     }
-    if !diagnostic.helps.is_empty() {
-        report = report.with_help(diagnostic.helps.join("\n"));
+    if let Some(help) = diagnostic.help {
+        report = report.with_help(help);
     }
 
     report

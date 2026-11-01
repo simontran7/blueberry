@@ -1,6 +1,5 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-assertion_line: 1323
 expression: "HirBodyDumper::dump_file(&db, file, DumpTypes::Include)"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/errors.bb
 ---
@@ -219,19 +218,19 @@ function too_big_for_an_unknown_type()
       └─ initializer: Integer 3000000000 1425..1438: {error}
 
 diagnostics
-  E0308 20..21 '5': mismatched types (expected `Bool`, found integer)
+  E0308 20..21 '5': mismatched types (expected `Bool`, found `{integer}`)
   E0412 38..41 'Foo': cannot find type `Foo` in this scope (not found in this scope)
-  E0308 100..101 '1': mismatched types (expected `Bool`, found integer)
+  E0308 100..101 '1': mismatched types (expected `Bool`, found `{integer}`)
   E0308 119..123 'true': mismatched types (expected `I32`, found `Bool`)
   E0308 132..133 'x': mismatched types (expected `Bool`, found `I32`)
-  E0308 147..152 'false': `if` and `else` have incompatible types (expected integer, found `Bool`)
+  E0308 147..152 'false': `if` and `else` have incompatible types (expected `{integer}`, found `Bool`)
     136..137 '1': expected because of this
   E0308 160..161 'x': mismatched types (expected `Bool`, found `I32`)
     75..79 'Bool': expected `Bool` because of return type
   E0425 192..199 'missing': cannot find `missing` in this scope (not found in this scope)
   E0412 212..215 'Baz': cannot find type `Baz` in this scope (not found in this scope)
   E0425 225..241 'missin...nction': cannot find `missing_function` in this scope (not found in this scope)
-  E0618 274..278 'x(1)': expected function, found `I32` (call expression requires function)
+  E0618 274..278 'x(1)': expected function, found `I32` (only functions can be called)
     274..275 'x': `x` has type `I32`
   E0061 284..289 'calls': this function takes 1 argument but 2 arguments were supplied
     293..294 '2': unexpected argument #2 of type `I32`
@@ -244,8 +243,8 @@ diagnostics
   E0369 384..389 'c + c': cannot add `Bool` to `Bool`
     384..385 'c': Bool
     388..389 'c': Bool
-  E0308 407..408 '1': mismatched types (expected `Bool`, found integer)
-  E0308 422..423 '1': mismatched types (expected `Bool`, found integer)
+  E0308 407..408 '1': mismatched types (expected `Bool`, found `{integer}`)
+  E0308 422..423 '1': mismatched types (expected `Bool`, found `{integer}`)
   E0268 467..472 'break': `break` outside of a loop (cannot `break` outside of a loop)
   E0268 478..486 'continue': `continue` outside of a loop (cannot `continue` outside of a loop)
   E0571 513..520 'break 1': `break` with value from a `while` loop (can only break with a value inside `loop`)
@@ -255,12 +254,12 @@ diagnostics
   E0572 569..577 'return 1': return statement outside of function body
   E0070 605..620 'assignments = 1': invalid left-hand side of assignment
     605..616 'assignments': cannot assign to this expression
-  E0308 619..620 '1': mismatched types (expected `() -> ()`, found integer)
+  E0308 619..620 '1': mismatched types (expected `() -> ()`, found `{integer}`)
   E0070 626..631 '1 = 2': invalid left-hand side of assignment
     626..627 '1': cannot assign to this expression
   E0308 654..657 'I32': mismatched types (expected `I32`, found `()`)
     641..648 'no_tail': implicitly returns `()` as its body has no tail or `return` expression
-  E0308 721..722 '1': mismatched types (expected `()`, found integer)
+  E0308 721..722 '1': mismatched types (expected `()`, found `{integer}`)
   E0412 753..760 'Missing': cannot find type `Missing` in this scope (not found in this scope)
   E0425 802..809 'missing': cannot find `missing` in this scope (not found in this scope)
   E0425 827..834 'missing': cannot find `missing` in this scope (not found in this scope)
@@ -274,8 +273,9 @@ diagnostics
   E0317 1036..1046 'if c { 1 }': `if` may be missing an `else` clause (expected `I32`, found `()`)
     note: `if` expressions without `else` evaluate to `()`
     help: consider adding an `else` block that evaluates to the expected type
-  E0308 1081..1082 'b': mismatched types (expected `Bool`, found integer)
-  E0069 1088..1094 'return': `return;` in a function whose return type is not `()` (return type is not `()`)
+  E0308 1081..1082 'b': mismatched types (expected `Bool`, found `{integer}`)
+  E0069 1088..1094 'return': `return;` in a function whose return type is not `()` (expected `I32`, found `()`)
+    1013..1016 'I32': expected `I32` because of return type
   E0308 1130..1134 'true': mismatched types (expected `I32`, found `Bool`)
     1120..1123 'I32': expected `I32` because of return type
   E0308 1200..1205 'false': mismatched types (expected `I32`, found `Bool`)

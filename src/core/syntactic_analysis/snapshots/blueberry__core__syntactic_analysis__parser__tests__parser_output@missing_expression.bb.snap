@@ -1,0 +1,438 @@
+---
+source: src/core/syntactic_analysis/parser.rs
+expression: dump
+input_file: src/core/syntactic_analysis/snapshot_inputs/missing_expression.bb
+---
+File
+├─ConstantDefinition
+│ ├─Const
+│ │   Lexeme: "const"
+│ │   Text Range: [0, 5)
+│ ├─Whitespace
+│ │   Lexeme: " "
+│ │   Text Range: [5, 6)
+│ ├─Identifier
+│ │   Lexeme: "C"
+│ │   Text Range: [6, 7)
+│ ├─Colon
+│ │   Lexeme: ":"
+│ │   Text Range: [7, 8)
+│ ├─Whitespace
+│ │   Lexeme: " "
+│ │   Text Range: [8, 9)
+│ ├─PathType
+│ │ └─Path
+│ │   └─PathSegment
+│ │     └─Identifier
+│ │         Lexeme: "i32"
+│ │         Text Range: [9, 12)
+│ │     Text Range: [9, 12)
+│ │   Text Range: [9, 12)
+│ │ Text Range: [9, 12)
+│ ├─Whitespace
+│ │   Lexeme: " "
+│ │   Text Range: [12, 13)
+│ ├─Equal
+│ │   Lexeme: "="
+│ │   Text Range: [13, 14)
+│ ├─Whitespace
+│ │   Lexeme: " "
+│ │   Text Range: [14, 15)
+│ └─Semicolon
+│     Lexeme: ";"
+│     Text Range: [15, 16)
+│ Text Range: [0, 16)
+├─Whitespace
+│   Lexeme: "\n\n"
+│   Text Range: [16, 18)
+├─FunctionDefinition
+│ ├─Func
+│ │   Lexeme: "func"
+│ │   Text Range: [18, 22)
+│ ├─Whitespace
+│ │   Lexeme: " "
+│ │   Text Range: [22, 23)
+│ ├─Identifier
+│ │   Lexeme: "f"
+│ │   Text Range: [23, 24)
+│ ├─ParameterList
+│ │ ├─OpenParen
+│ │ │   Lexeme: "("
+│ │ │   Text Range: [24, 25)
+│ │ └─CloseParen
+│ │     Lexeme: ")"
+│ │     Text Range: [25, 26)
+│ │ Text Range: [24, 26)
+│ ├─Whitespace
+│ │   Lexeme: " "
+│ │   Text Range: [26, 27)
+│ └─Block
+│   ├─OpenBrace
+│   │   Lexeme: "{"
+│   │   Text Range: [27, 28)
+│   ├─Whitespace
+│   │   Lexeme: "\n    "
+│   │   Text Range: [28, 33)
+│   ├─ExpressionStatement
+│   │ ├─BinaryOperation
+│   │ │ ├─IntegerLiteral
+│   │ │ │ └─Integer
+│   │ │ │     Lexeme: "1"
+│   │ │ │     Text Range: [33, 34)
+│   │ │ │ Text Range: [33, 34)
+│   │ │ ├─Whitespace
+│   │ │ │   Lexeme: " "
+│   │ │ │   Text Range: [34, 35)
+│   │ │ └─Plus
+│   │ │     Lexeme: "+"
+│   │ │     Text Range: [35, 36)
+│   │ │ Text Range: [33, 36)
+│   │ └─Semicolon
+│   │     Lexeme: ";"
+│   │     Text Range: [36, 37)
+│   │ Text Range: [33, 37)
+│   ├─Whitespace
+│   │   Lexeme: "\n    "
+│   │   Text Range: [37, 42)
+│   ├─ExpressionStatement
+│   │ ├─Assignment
+│   │ │ ├─PathExpression
+│   │ │ │ └─Path
+│   │ │ │   └─PathSegment
+│   │ │ │     └─Identifier
+│   │ │ │         Lexeme: "x"
+│   │ │ │         Text Range: [42, 43)
+│   │ │ │     Text Range: [42, 43)
+│   │ │ │   Text Range: [42, 43)
+│   │ │ │ Text Range: [42, 43)
+│   │ │ ├─Whitespace
+│   │ │ │   Lexeme: " "
+│   │ │ │   Text Range: [43, 44)
+│   │ │ └─Equal
+│   │ │     Lexeme: "="
+│   │ │     Text Range: [44, 45)
+│   │ │ Text Range: [42, 45)
+│   │ ├─Whitespace
+│   │ │   Lexeme: " "
+│   │ │   Text Range: [45, 46)
+│   │ └─Semicolon
+│   │     Lexeme: ";"
+│   │     Text Range: [46, 47)
+│   │ Text Range: [42, 47)
+│   ├─Whitespace
+│   │   Lexeme: "\n    "
+│   │   Text Range: [47, 52)
+│   ├─ExpressionStatement
+│   │ ├─UnaryOperation
+│   │ │ └─Minus
+│   │ │     Lexeme: "-"
+│   │ │     Text Range: [52, 53)
+│   │ │ Text Range: [52, 53)
+│   │ └─Semicolon
+│   │     Lexeme: ";"
+│   │     Text Range: [53, 54)
+│   │ Text Range: [52, 54)
+│   ├─Whitespace
+│   │   Lexeme: "\n    "
+│   │   Text Range: [54, 59)
+│   ├─LetStatement
+│   │ ├─Let
+│   │ │   Lexeme: "let"
+│   │ │   Text Range: [59, 62)
+│   │ ├─Whitespace
+│   │ │   Lexeme: " "
+│   │ │   Text Range: [62, 63)
+│   │ ├─Identifier
+│   │ │   Lexeme: "y"
+│   │ │   Text Range: [63, 64)
+│   │ ├─Whitespace
+│   │ │   Lexeme: " "
+│   │ │   Text Range: [64, 65)
+│   │ ├─Equal
+│   │ │   Lexeme: "="
+│   │ │   Text Range: [65, 66)
+│   │ ├─Whitespace
+│   │ │   Lexeme: " "
+│   │ │   Text Range: [66, 67)
+│   │ └─Semicolon
+│   │     Lexeme: ";"
+│   │     Text Range: [67, 68)
+│   │ Text Range: [59, 68)
+│   ├─Whitespace
+│   │   Lexeme: "\n    "
+│   │   Text Range: [68, 73)
+│   ├─ExpressionStatement
+│   │ └─BinaryOperation
+│   │   ├─IntegerLiteral
+│   │   │ └─Integer
+│   │   │     Lexeme: "1"
+│   │   │     Text Range: [73, 74)
+│   │   │ Text Range: [73, 74)
+│   │   ├─Whitespace
+│   │   │   Lexeme: " "
+│   │   │   Text Range: [74, 75)
+│   │   └─Plus
+│   │       Lexeme: "+"
+│   │       Text Range: [75, 76)
+│   │   Text Range: [73, 76)
+│   │ Text Range: [73, 76)
+│   ├─Whitespace
+│   │   Lexeme: " "
+│   │   Text Range: [76, 77)
+│   ├─Error
+│   │ └─Error
+│   │     Lexeme: "@"
+│   │     Text Range: [77, 78)
+│   │ Text Range: [77, 78)
+│   ├─Error
+│   │ └─Semicolon
+│   │     Lexeme: ";"
+│   │     Text Range: [78, 79)
+│   │ Text Range: [78, 79)
+│   ├─Whitespace
+│   │   Lexeme: "\n    "
+│   │   Text Range: [79, 84)
+│   ├─ExpressionStatement
+│   │ └─IfExpression
+│   │   ├─If
+│   │   │   Lexeme: "if"
+│   │   │   Text Range: [84, 86)
+│   │   ├─Whitespace
+│   │   │   Lexeme: " "
+│   │   │   Text Range: [86, 87)
+│   │   └─Block
+│   │     ├─OpenBrace
+│   │     │   Lexeme: "{"
+│   │     │   Text Range: [87, 88)
+│   │     ├─Whitespace
+│   │     │   Lexeme: " "
+│   │     │   Text Range: [88, 89)
+│   │     └─CloseBrace
+│   │         Lexeme: "}"
+│   │         Text Range: [89, 90)
+│   │     Text Range: [87, 90)
+│   │   Text Range: [84, 90)
+│   │ Text Range: [84, 90)
+│   ├─Whitespace
+│   │   Lexeme: "\n    "
+│   │   Text Range: [90, 95)
+│   ├─ExpressionStatement
+│   │ └─WhileLoop
+│   │   ├─While
+│   │   │   Lexeme: "while"
+│   │   │   Text Range: [95, 100)
+│   │   ├─Whitespace
+│   │   │   Lexeme: " "
+│   │   │   Text Range: [100, 101)
+│   │   └─Block
+│   │     ├─OpenBrace
+│   │     │   Lexeme: "{"
+│   │     │   Text Range: [101, 102)
+│   │     ├─Whitespace
+│   │     │   Lexeme: " "
+│   │     │   Text Range: [102, 103)
+│   │     └─CloseBrace
+│   │         Lexeme: "}"
+│   │         Text Range: [103, 104)
+│   │     Text Range: [101, 104)
+│   │   Text Range: [95, 104)
+│   │ Text Range: [95, 104)
+│   ├─Whitespace
+│   │   Lexeme: "\n    "
+│   │   Text Range: [104, 109)
+│   ├─ExpressionStatement
+│   │ ├─ReturnExpression
+│   │ │ └─Return
+│   │ │     Lexeme: "return"
+│   │ │     Text Range: [109, 115)
+│   │ │ Text Range: [109, 115)
+│   │ └─Semicolon
+│   │     Lexeme: ";"
+│   │     Text Range: [115, 116)
+│   │ Text Range: [109, 116)
+│   ├─Whitespace
+│   │   Lexeme: "\n    "
+│   │   Text Range: [116, 121)
+│   ├─ExpressionStatement
+│   │ ├─Call
+│   │ │ ├─PathExpression
+│   │ │ │ └─Path
+│   │ │ │   └─PathSegment
+│   │ │ │     └─Identifier
+│   │ │ │         Lexeme: "foo"
+│   │ │ │         Text Range: [121, 124)
+│   │ │ │     Text Range: [121, 124)
+│   │ │ │   Text Range: [121, 124)
+│   │ │ │ Text Range: [121, 124)
+│   │ │ └─ArgumentList
+│   │ │   ├─OpenParen
+│   │ │   │   Lexeme: "("
+│   │ │   │   Text Range: [124, 125)
+│   │ │   ├─Argument
+│   │ │   │ └─BinaryOperation
+│   │ │   │   ├─IntegerLiteral
+│   │ │   │   │ └─Integer
+│   │ │   │   │     Lexeme: "1"
+│   │ │   │   │     Text Range: [125, 126)
+│   │ │   │   │ Text Range: [125, 126)
+│   │ │   │   ├─Whitespace
+│   │ │   │   │   Lexeme: " "
+│   │ │   │   │   Text Range: [126, 127)
+│   │ │   │   └─Plus
+│   │ │   │       Lexeme: "+"
+│   │ │   │       Text Range: [127, 128)
+│   │ │   │   Text Range: [125, 128)
+│   │ │   │ Text Range: [125, 128)
+│   │ │   ├─Whitespace
+│   │ │   │   Lexeme: " "
+│   │ │   │   Text Range: [128, 129)
+│   │ │   └─CloseParen
+│   │ │       Lexeme: ")"
+│   │ │       Text Range: [129, 130)
+│   │ │   Text Range: [124, 130)
+│   │ │ Text Range: [121, 130)
+│   │ └─Semicolon
+│   │     Lexeme: ";"
+│   │     Text Range: [130, 131)
+│   │ Text Range: [121, 131)
+│   ├─Whitespace
+│   │   Lexeme: "\n    "
+│   │   Text Range: [131, 136)
+│   ├─ExpressionStatement
+│   │ ├─IfExpression
+│   │ │ ├─If
+│   │ │ │   Lexeme: "if"
+│   │ │ │   Text Range: [136, 138)
+│   │ │ ├─Whitespace
+│   │ │ │   Lexeme: " "
+│   │ │ │   Text Range: [138, 139)
+│   │ │ └─PathExpression
+│   │ │   └─Path
+│   │ │     └─PathSegment
+│   │ │       └─Identifier
+│   │ │           Lexeme: "x"
+│   │ │           Text Range: [139, 140)
+│   │ │       Text Range: [139, 140)
+│   │ │     Text Range: [139, 140)
+│   │ │   Text Range: [139, 140)
+│   │ │ Text Range: [136, 140)
+│   │ └─Semicolon
+│   │     Lexeme: ";"
+│   │     Text Range: [140, 141)
+│   │ Text Range: [136, 141)
+│   ├─Whitespace
+│   │   Lexeme: "\n    "
+│   │   Text Range: [141, 146)
+│   ├─ExpressionStatement
+│   │ ├─WhileLoop
+│   │ │ ├─While
+│   │ │ │   Lexeme: "while"
+│   │ │ │   Text Range: [146, 151)
+│   │ │ ├─Whitespace
+│   │ │ │   Lexeme: " "
+│   │ │ │   Text Range: [151, 152)
+│   │ │ └─PathExpression
+│   │ │   └─Path
+│   │ │     └─PathSegment
+│   │ │       └─Identifier
+│   │ │           Lexeme: "x"
+│   │ │           Text Range: [152, 153)
+│   │ │       Text Range: [152, 153)
+│   │ │     Text Range: [152, 153)
+│   │ │   Text Range: [152, 153)
+│   │ │ Text Range: [146, 153)
+│   │ └─Semicolon
+│   │     Lexeme: ";"
+│   │     Text Range: [153, 154)
+│   │ Text Range: [146, 154)
+│   ├─Whitespace
+│   │   Lexeme: "\n    "
+│   │   Text Range: [154, 159)
+│   ├─ExpressionStatement
+│   │ ├─InfiniteLoop
+│   │ │ └─Loop
+│   │ │     Lexeme: "loop"
+│   │ │     Text Range: [159, 163)
+│   │ │ Text Range: [159, 163)
+│   │ └─Semicolon
+│   │     Lexeme: ";"
+│   │     Text Range: [163, 164)
+│   │ Text Range: [159, 164)
+│   ├─Whitespace
+│   │   Lexeme: "\n    "
+│   │   Text Range: [164, 169)
+│   ├─ExpressionStatement
+│   │ ├─IfExpression
+│   │ │ ├─If
+│   │ │ │   Lexeme: "if"
+│   │ │ │   Text Range: [169, 171)
+│   │ │ ├─Whitespace
+│   │ │ │   Lexeme: " "
+│   │ │ │   Text Range: [171, 172)
+│   │ │ ├─PathExpression
+│   │ │ │ └─Path
+│   │ │ │   └─PathSegment
+│   │ │ │     └─Identifier
+│   │ │ │         Lexeme: "x"
+│   │ │ │         Text Range: [172, 173)
+│   │ │ │     Text Range: [172, 173)
+│   │ │ │   Text Range: [172, 173)
+│   │ │ │ Text Range: [172, 173)
+│   │ │ ├─Whitespace
+│   │ │ │   Lexeme: " "
+│   │ │ │   Text Range: [173, 174)
+│   │ │ ├─Block
+│   │ │ │ ├─OpenBrace
+│   │ │ │ │   Lexeme: "{"
+│   │ │ │ │   Text Range: [174, 175)
+│   │ │ │ ├─Whitespace
+│   │ │ │ │   Lexeme: " "
+│   │ │ │ │   Text Range: [175, 176)
+│   │ │ │ └─CloseBrace
+│   │ │ │     Lexeme: "}"
+│   │ │ │     Text Range: [176, 177)
+│   │ │ │ Text Range: [174, 177)
+│   │ │ ├─Whitespace
+│   │ │ │   Lexeme: " "
+│   │ │ │   Text Range: [177, 178)
+│   │ │ └─Else
+│   │ │     Lexeme: "else"
+│   │ │     Text Range: [178, 182)
+│   │ │ Text Range: [169, 182)
+│   │ ├─Whitespace
+│   │ │   Lexeme: " "
+│   │ │   Text Range: [182, 183)
+│   │ └─Semicolon
+│   │     Lexeme: ";"
+│   │     Text Range: [183, 184)
+│   │ Text Range: [169, 184)
+│   ├─Whitespace
+│   │   Lexeme: "\n"
+│   │   Text Range: [184, 185)
+│   └─CloseBrace
+│       Lexeme: "}"
+│       Text Range: [185, 186)
+│   Text Range: [27, 186)
+│ Text Range: [18, 186)
+└─Whitespace
+    Lexeme: "\n"
+    Text Range: [186, 187)
+Text Range: [0, 187)
+
+--- diagnostics ---
+E0101 AbsoluteTextRange { start: TextOffset(15), end: TextOffset(16) } "expected `expression`, found `;`"
+E0101 AbsoluteTextRange { start: TextOffset(36), end: TextOffset(37) } "expected `expression`, found `;`"
+E0101 AbsoluteTextRange { start: TextOffset(46), end: TextOffset(47) } "expected `expression`, found `;`"
+E0101 AbsoluteTextRange { start: TextOffset(53), end: TextOffset(54) } "expected `expression`, found `;`"
+E0101 AbsoluteTextRange { start: TextOffset(67), end: TextOffset(68) } "expected `expression`, found `;`"
+E0101 AbsoluteTextRange { start: TextOffset(77), end: TextOffset(78) } "expected `expression`, found `@`"
+E0101 AbsoluteTextRange { start: TextOffset(77), end: TextOffset(78) } "expected `;`, found `@`"
+E0101 AbsoluteTextRange { start: TextOffset(77), end: TextOffset(78) } "expected `statement`, found `@`"
+E0101 AbsoluteTextRange { start: TextOffset(78), end: TextOffset(79) } "expected `statement`, found `;`"
+E0101 AbsoluteTextRange { start: TextOffset(95), end: TextOffset(100) } "expected `block`, found `while`"
+E0101 AbsoluteTextRange { start: TextOffset(109), end: TextOffset(115) } "expected `block`, found `return`"
+E0101 AbsoluteTextRange { start: TextOffset(129), end: TextOffset(130) } "expected `expression`, found `)`"
+E0101 AbsoluteTextRange { start: TextOffset(140), end: TextOffset(141) } "expected `block`, found `;`"
+E0101 AbsoluteTextRange { start: TextOffset(153), end: TextOffset(154) } "expected `block`, found `;`"
+E0101 AbsoluteTextRange { start: TextOffset(163), end: TextOffset(164) } "expected `block`, found `;`"
+E0101 AbsoluteTextRange { start: TextOffset(183), end: TextOffset(184) } "expected `block`, found `;`"

@@ -839,20 +839,18 @@ impl<'db> Cfg<'db> {
         result_types: &[Ty<'db>],
     ) -> InstructionHandle {
         let instruction_handle = self.dfg.instructions.add(instruction);
-        let result_ssa_handles: Vec<ValueHandle> = result_types
-            .iter()
-            .enumerate()
-            .map(|(i, &ty)| {
-                self.dfg.values.add(Value {
-                    ty,
-                    alias_handle: None,
-                    origin: ValueOrigin::InstructionResult(
-                        instruction_handle,
-                        u16::try_from(i).unwrap(),
-                    ),
-                })
-            })
-            .collect();
+        let mut result_ssa_handles = Vec::new();
+        for (i, &ty) in result_types.iter().enumerate() {
+            let result_ssa_handle = self.dfg.values.add(Value {
+                ty,
+                alias_handle: None,
+                origin: ValueOrigin::InstructionResult(
+                    instruction_handle,
+                    u16::try_from(i).unwrap(),
+                ),
+            });
+            result_ssa_handles.push(result_ssa_handle);
+        }
         self.dfg.instruction_results.add(
             instruction_handle,
             HandleArrayList::<ValueHandle>::from(&mut self.dfg.suballocator, &result_ssa_handles),

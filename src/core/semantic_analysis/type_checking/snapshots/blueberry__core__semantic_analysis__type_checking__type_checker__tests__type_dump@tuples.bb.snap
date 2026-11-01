@@ -1,7 +1,6 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-assertion_line: 1343
-expression: "HirBodyDumper::dump_file_with_types(&db, file)"
+expression: "HirBodyDumper::dump_file(&db, file, DumpTypes::Include)"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/tuples.bb
 ---
 function swap(pair: (I32, Bool)) -> (Bool, I32)
@@ -140,7 +139,7 @@ function wrong_lengths()
 
 diagnostics
   E0308 522..526 'true': mismatched types (expected `I32`, found `Bool`)
-  E0308 528..529 '1': mismatched types (expected `Bool`, found integer)
+  E0308 528..529 '1': mismatched types (expected `Bool`, found `{integer}`)
   E0308 556..565 '(1, 2, 3)': mismatched types (expected a tuple with 2 elements, found one with 3 elements)
     note: expected tuple `(I32, I32)`, found tuple `({integer}, {integer}, {integer})`
   E0609 584..585 '2': no field `2` on type `(I32, Bool)` (unknown field)
@@ -153,7 +152,7 @@ diagnostics
   E0412 729..742 'shapes::Point': cannot find type `shapes::Point` in this scope (not found in this scope)
   E0070 763..779 'swap(p....0 = 1': invalid left-hand side of assignment
     763..775 'swap(pair).0': cannot assign to this expression
-  E0308 778..779 '1': mismatched types (expected `Bool`, found integer)
+  E0308 778..779 '1': mismatched types (expected `Bool`, found `{integer}`)
   E0308 831..847 '(true,...false)': mismatched types (expected a tuple with 2 elements, found one with 3 elements)
     note: expected tuple `(U8, Bool)`, found tuple `(Bool, {integer}, Bool)`
   E0308 869..875 '(1, 2)': mismatched types (expected a tuple with 1 element, found one with 2 elements)

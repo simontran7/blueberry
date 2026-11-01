@@ -247,14 +247,14 @@ impl<'a, 'db> ScopeView<'a, 'db> {
 
     #[expect(dead_code, reason = "scope lookup API, for the language server")]
     pub(crate) fn find_local_binding(self, name: Symbol<'db>) -> Option<LocalBindingHandle> {
-        self.chain().find_map(|scope_view| {
-            scope_view
-                .entries()
-                .iter()
-                .rev()
-                .find(|entry| entry.name == name)
-                .map(|entry| entry.binding_handle)
-        })
+        for scope_view in self.chain() {
+            for entry in scope_view.entries().iter().rev() {
+                if entry.name == name {
+                    return Some(entry.binding_handle);
+                }
+            }
+        }
+        None
     }
 }
 

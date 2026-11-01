@@ -1,6 +1,1 @@
-- [ ] [semantic_diagnostic.rs](src/core/semantic_analysis/semantic_diagnostic.rs)
-- [ ] [dumper.rs](src/core/semantic_analysis/ast_lowering/dumper.rs)
-- [ ] understand the CLI: [cli.rs](src/cli.rs) and [arg_parser.rs](src/cli/arg_parser.rs)
-- [ ] understand the batch driver: [driver.rs](src/batch/driver.rs) and [diagnostic_render.rs](src/batch/diagnostic_render.rs)
-- [ ] understand the compiler: [compiler.rs](src/core/compiler.rs)
-- [ ] bring back the `main` checks (`E0601` missing, `E0580` wrong type) once `build` works
+- [ ] report constant cycles (`E0391`) with salsa cycle handling, when adding const evaluation: `const A: I32 = B; const B: I32 = A;` is accepted today

@@ -1,4 +1,3 @@
-use std::ops::Range;
 use std::sync::Arc;
 
 use crate::core::common::diagnostic::Diagnostic;
@@ -102,7 +101,10 @@ impl<'src> CstAssembler<'src> {
                 }
                 Event::AddDiagnostic { index, token_index } => {
                     let range = self.tokens.range_at(token_index);
-                    diagnostics.push(self.unresolved_diagnostics[index].resolve(range));
+                    let text = &self.source[range];
+                    // only the end of the file has no text
+                    let found = if text.is_empty() { "end of file" } else { text };
+                    diagnostics.push(self.unresolved_diagnostics[index].resolve(range, found));
                 }
             }
         }
@@ -145,7 +147,7 @@ impl<'src> TokenCursor<'src> {
 
     fn add_token(&mut self, parent: &mut GreenNode) {
         let kind = self.tokens.kind_at(self.index).unwrap();
-        let text = &self.source[Range::from(self.tokens.range_at(self.index))];
+        let text = &self.source[self.tokens.range_at(self.index)];
         parent.add_child(GreenChild::Token(Arc::new(GreenToken::new(
             kind.into(),
             text.into(),

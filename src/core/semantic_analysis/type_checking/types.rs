@@ -154,11 +154,14 @@ impl<'db> Ty<'db> {
             | TyKind::Error => Vec::new(),
         };
 
-        candidates.into_iter().find(|candidate| {
-            candidate
-                .integer_range(db)
-                .is_some_and(|range| range.contains(&value))
-        })
+        for candidate in candidates {
+            if let Some(range) = candidate.integer_range(db)
+                && range.contains(&value)
+            {
+                return Some(candidate);
+            }
+        }
+        None
     }
 
     /// Returns the values that the integer type `self` can hold, or `None` if it isn't one.

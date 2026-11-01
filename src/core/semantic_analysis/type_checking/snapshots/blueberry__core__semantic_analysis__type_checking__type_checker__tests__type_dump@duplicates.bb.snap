@@ -1,0 +1,69 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+assertion_line: 1329
+expression: "HirBodyDumper::dump_file(&db, file, DumpTypes::Include)"
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/duplicates.bb
+---
+function a()
+└─ Block 9..11: ()
+
+function a() -> I32
+└─ Block 28..33: I32
+   └─ tail: Integer 1 30..31: I32
+
+constant K: I32
+└─ Integer 1 50..51: I32
+
+constant K: Bool
+└─ Boolean true 69..73: Bool
+
+function p(x: I32, x: Bool)
+└─ Block 100..102: ()
+
+function outer()
+└─ Block 117..160: ()
+   ├─ Definition
+   ├─ Definition
+   └─ definitions
+      ├─ function inner()
+      │  └─ Block 136..138: ()
+      └─ function inner()
+         └─ Block 156..158: ()
+
+function b()
+└─ Block 214..234: ()
+   ├─ Definition
+   └─ definitions
+      └─ function shared()
+         └─ Block 230..232: ()
+
+function c()
+└─ Block 244..264: ()
+   ├─ Definition
+   └─ definitions
+      └─ function shared()
+         └─ Block 260..262: ()
+
+function d()
+└─ Block 304..332: ()
+   ├─ Let y: I32
+   │  └─ initializer: Integer 1 314..315: I32
+   └─ Let y: Bool
+      └─ initializer: Boolean true 325..329: Bool
+
+function both()
+└─ Block 393..395: ()
+
+constant both: I32
+└─ Integer 1 414..415: I32
+
+diagnostics
+  E0428 17..18 'a': the name `a` is defined multiple times (`a` redefined here)
+    5..6 'a': previous definition of `a` here
+  E0428 59..60 'K': the name `K` is defined multiple times (`K` redefined here)
+    41..42 'K': previous definition of `K` here
+  E0415 91..92 'x': identifier `x` is bound more than once in this parameter list (used as parameter more than once)
+  E0428 148..153 'inner': the name `inner` is defined multiple times (`inner` redefined here)
+    128..133 'inner': previous definition of `inner` here
+  E0428 402..406 'both': the name `both` is defined multiple times (`both` redefined here)
+    386..390 'both': previous definition of `both` here

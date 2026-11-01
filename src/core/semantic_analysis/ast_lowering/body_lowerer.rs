@@ -117,14 +117,13 @@ impl<'db> BodyLowerer<'db> {
             ast::Expression::Call(call) => {
                 let callee_handle = self.lower_optional_expression(call.callee(), call.red());
 
-                let argument_handles: Vec<ExpressionHandle> = call
-                    .arguments()
-                    .into_iter()
-                    .flat_map(|list| list.arguments().collect::<Vec<_>>())
-                    .map(|argument| {
-                        self.lower_optional_expression(argument.value(), argument.red())
-                    })
-                    .collect();
+                let mut argument_handles = Vec::new();
+                if let Some(argument_list) = call.arguments() {
+                    for argument in argument_list.arguments() {
+                        argument_handles
+                            .push(self.lower_optional_expression(argument.value(), argument.red()));
+                    }
+                }
                 let argument_run = self.builder.add_expression_children(&argument_handles);
 
                 self.builder.add_expression(
@@ -308,13 +307,9 @@ impl<'db> BodyLowerer<'db> {
         &mut self,
         parameter_list: Option<ast::ParameterList>,
     ) -> Box<[LocalBindingHandle]> {
-        let parameters: Vec<ast::Parameter> = parameter_list
-            .map(|parameter_list| parameter_list.parameters().collect())
-            .unwrap_or_default();
-
-        parameters
-            .into_iter()
-            .map(|parameter| {
+        let mut binding_handles = Vec::new();
+        if let Some(parameter_list) = parameter_list {
+            for parameter in parameter_list.parameters() {
                 let name_token = parameter.name();
                 let name = name_token
                     .as_ref()
@@ -323,15 +318,17 @@ impl<'db> BodyLowerer<'db> {
                 let name_range = name_token
                     .as_ref()
                     .map_or_else(|| parameter.red().range(), RedToken::range);
-                self.builder.add_local_binding(
+                let binding_handle = self.builder.add_local_binding(
                     nodes::LocalBinding {
                         name: Symbol::new(self.db, name),
                         mutable: false,
                     },
                     name_range,
-                )
-            })
-            .collect()
+                );
+                binding_handles.push(binding_handle);
+            }
+        }
+        binding_handles.into_boxed_slice()
     }
 
     fn lower_while_loop(&mut self, while_loop: ast::WhileLoop) -> ExpressionHandle {
