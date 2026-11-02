@@ -139,12 +139,6 @@ pub(crate) struct Path<'db> {
     pub(crate) segments: Box<[Symbol<'db>]>,
 }
 
-pub(crate) struct TypeExpressionDisplay<'a, 'db> {
-    store: &'a HirNodeStore<'db>,
-    type_expression_handle: TypeExpressionHandle,
-    db: &'db dyn crate::Db,
-}
-
 pub(crate) struct PathDisplay<'db> {
     path: Path<'db>,
     db: &'db dyn crate::Db,
@@ -215,6 +209,14 @@ handle_impl!(pub(crate) TypeExpressionHandle);
 handle_impl!(pub(crate) LocalBindingHandle);
 
 impl HirNodeRanges {
+    pub(crate) fn statement_absolute_range(
+        &self,
+        statement_handle: StatementHandle,
+        anchor: TextOffset,
+    ) -> AbsoluteTextRange {
+        self.statements[statement_handle].anchored_at(anchor)
+    }
+
     pub(crate) fn local_binding_absolute_range(
         &self,
         binding_handle: LocalBindingHandle,
@@ -276,18 +278,6 @@ impl<'db> HirNodeStore<'db> {
         run: Run<TypeExpressionHandle>,
     ) -> &[TypeExpressionHandle] {
         &self.type_expression_children[run]
-    }
-
-    pub(crate) fn display_type_expression<'a>(
-        &'a self,
-        type_expression_handle: TypeExpressionHandle,
-        db: &'db dyn crate::Db,
-    ) -> TypeExpressionDisplay<'a, 'db> {
-        TypeExpressionDisplay {
-            store: self,
-            type_expression_handle,
-            db,
-        }
     }
 }
 
@@ -385,33 +375,6 @@ impl TryFrom<SyntaxKind> for BinaryOperator {
     }
 }
 
-impl fmt::Display for TypeExpressionDisplay<'_, '_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.store.type_expressions[self.type_expression_handle] {
-            TypeExpression::Path(path) => write!(f, "{}", path.display(self.db)),
-            TypeExpression::Tuple(element_run) => {
-                let element_handles = &self.store.type_expression_children[*element_run];
-                f.write_str("(")?;
-                for (index, &element_handle) in element_handles.iter().enumerate() {
-                    if 0 < index {
-                        f.write_str(", ")?;
-                    }
-                    write!(
-                        f,
-                        "{}",
-                        self.store.display_type_expression(element_handle, self.db)
-                    )?;
-                }
-                if element_handles.len() == 1 {
-                    f.write_str(",")?;
-                }
-                f.write_str(")")
-            }
-            TypeExpression::Error => f.write_str("_"),
-        }
-    }
-}
-
 impl fmt::Display for PathDisplay<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (index, segment) in self.path.segments(self.db).iter().enumerate() {
@@ -421,6 +384,16 @@ impl fmt::Display for PathDisplay<'_> {
             f.write_str(segment.text(self.db))?;
         }
         Ok(())
+    }
+}
+
+impl fmt::Display for LoopSource {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = match self {
+            Self::Loop => "loop",
+            Self::While => "while",
+        };
+        write!(f, "{s}")
     }
 }
 

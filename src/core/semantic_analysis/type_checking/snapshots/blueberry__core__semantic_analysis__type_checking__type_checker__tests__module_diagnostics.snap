@@ -1,0 +1,17 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+expression: out
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/modules/qualified_paths/main.bb
+---
+E0301 30: unresolved import `shapes::nope`
+E0301 51: unresolved import `ghost`
+E0305 182: cannot find `nope` in module `circle`
+E0305 200: cannot find `missing` in module `circle`
+E0308 256: expected value, found module `circle`
+E0307 276: failed to resolve: `unit_area` is not a module, but a function
+E0307 302: failed to resolve: `x` is not a module, but a local variable
+E0305 320: cannot find `area` in this scope
+E0412 333: invalid left-hand side of assignment
+E0307 387: failed to resolve: use of unresolved module `undeclared`
+E0302 415: the name `circle` is defined multiple times
+E0302 438: the name `circle` is defined multiple times

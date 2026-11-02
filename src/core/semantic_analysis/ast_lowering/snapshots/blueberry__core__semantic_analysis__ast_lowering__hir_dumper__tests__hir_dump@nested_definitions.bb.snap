@@ -1,0 +1,44 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/nested_definitions.bb
+---
+function outer()
+└─ Block: `()`
+   ├─ Definition
+   │  └─ range: [19, 50)
+   ├─ Definition
+   │  └─ range: [56, 118)
+   ├─ Expression;
+   │  ├─ Call: `I32`
+   │  │  ├─ callee
+   │  │  │  └─ Path: `(I32) -> I32`
+   │  │  │     ├─ name: `helper`
+   │  │  │     └─ range: [124, 130)
+   │  │  ├─ argument
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `1`
+   │  │  │     └─ range: [131, 132)
+   │  │  └─ range: [124, 133)
+   │  └─ range: [124, 134)
+   ├─ definitions
+   │  ├─ constant LOCAL_THRESHOLD: I32
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `5`
+   │  │     └─ range: [48, 49)
+   │  └─ function helper(x: I32) -> I32
+   │     └─ Block: `I32`
+   │        ├─ tail
+   │        │  └─ Binary: `I32`
+   │        │     ├─ operator: `+`
+   │        │     ├─ lhs
+   │        │     │  └─ Path: `I32`
+   │        │     │     ├─ name: `x`
+   │        │     │     └─ range: [93, 94)
+   │        │     ├─ rhs
+   │        │     │  └─ Path: `I32`
+   │        │     │     ├─ name: `LOCAL_THRESHOLD`
+   │        │     │     └─ range: [97, 112)
+   │        │     └─ range: [93, 112)
+   │        └─ range: [83, 118)
+   └─ range: [13, 136)

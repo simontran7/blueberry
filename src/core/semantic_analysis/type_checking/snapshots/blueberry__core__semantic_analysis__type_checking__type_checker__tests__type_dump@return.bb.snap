@@ -1,58 +1,147 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-expression: "HirBodyDumper::dump_file_with_types(&db, file)"
+expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/return.bb
 ---
 function early(c: Bool) -> I32
-└─ Block 27..71: I32
+└─ Block: `I32`
    ├─ Expression
-   │  └─ If 33..63: ()
-   │     ├─ condition: Path c 36..37: Bool
-   │     └─ then: Block 38..63: Bottom
-   │        └─ Expression ;
-   │           └─ Return 48..56: Bottom
-   │              └─ Integer 1 55..56: I32
-   └─ tail: Integer 2 68..69: I32
+   │  ├─ If: `()`
+   │  │  ├─ condition
+   │  │  │  └─ Path: `Bool`
+   │  │  │     ├─ name: `c`
+   │  │  │     └─ range: [36, 37)
+   │  │  ├─ then_branch
+   │  │  │  └─ Block: `Bottom`
+   │  │  │     ├─ Expression;
+   │  │  │     │  ├─ Return: `Bottom`
+   │  │  │     │  │  ├─ Integer: `I32`
+   │  │  │     │  │  │  ├─ value: `1`
+   │  │  │     │  │  │  └─ range: [55, 56)
+   │  │  │     │  │  └─ range: [48, 56)
+   │  │  │     │  └─ range: [48, 57)
+   │  │  │     └─ range: [38, 63)
+   │  │  └─ range: [33, 63)
+   │  └─ range: [33, 63)
+   ├─ tail
+   │  └─ Integer: `I32`
+   │     ├─ value: `2`
+   │     └─ range: [68, 69)
+   └─ range: [27, 71)
 
 function only_return() -> I32
-└─ Block 99..116: Bottom
-   └─ Expression ;
-      └─ Return 105..113: Bottom
-         └─ Integer 5 112..113: I32
+└─ Block: `Bottom`
+   ├─ Expression;
+   │  ├─ Return: `Bottom`
+   │  │  ├─ Integer: `I32`
+   │  │  │  ├─ value: `5`
+   │  │  │  └─ range: [112, 113)
+   │  │  └─ range: [105, 113)
+   │  └─ range: [105, 114)
+   └─ range: [99, 116)
 
 function diverging_tail() -> Bool
-└─ Block 148..182: Bool
-   ├─ Let x: I32
-   │  └─ initializer: Integer 1 162..163: I32
-   └─ tail: Return 169..180: Bottom
-      └─ Boolean true 176..180: Bool
+└─ Block: `Bool`
+   ├─ Let
+   │  ├─ name: `x`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [158, 159)
+   │  ├─ initializer
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `1`
+   │  │     └─ range: [162, 163)
+   │  └─ range: [154, 164)
+   ├─ tail
+   │  └─ Return: `Bottom`
+   │     ├─ Boolean: `Bool`
+   │     │  ├─ value: `true`
+   │     │  └─ range: [176, 180)
+   │     └─ range: [169, 180)
+   └─ range: [148, 182)
 
 function unit_return()
-└─ Block 203..218: Bottom
-   └─ Expression ;
-      └─ Return 209..215: Bottom
+└─ Block: `Bottom`
+   ├─ Expression;
+   │  ├─ Return: `Bottom`
+   │  │  └─ range: [209, 215)
+   │  └─ range: [209, 216)
+   └─ range: [203, 218)
 
 function diverging_branches(c: Bool) -> I32
-└─ Block 260..402: I32
-   ├─ Let never: Bottom
-   │  └─ initializer: If 278..313: Bottom
-   │     ├─ condition: Path c 281..282: Bool
-   │     ├─ then: Block 283..295: Bottom
-   │     │  └─ tail: Return 285..293: Bottom
-   │     │     └─ Integer 1 292..293: I32
-   │     └─ else: Block 301..313: Bottom
-   │        └─ tail: Return 303..311: Bottom
-   │           └─ Integer 2 310..311: I32
-   ├─ Let later: U64
-   │  └─ initializer: If 331..366: U64
-   │     ├─ condition: Path c 334..335: Bool
-   │     ├─ then: Block 336..348: U64
-   │     │  └─ tail: Return 338..346: Bottom
-   │     │     └─ Integer 3 345..346: I32
-   │     └─ else: Block 354..366: U64
-   │        └─ tail: Return 356..364: Bottom
-   │           └─ Integer 4 363..364: I32
-   ├─ Let used: U64
-   │  ├─ type: U64
-   │  └─ initializer: Path later 388..393: U64
-   └─ tail: Integer 0 399..400: I32
+└─ Block: `I32`
+   ├─ Let
+   │  ├─ name: `never`
+   │  │  ├─ type: `Bottom`
+   │  │  └─ range: [270, 275)
+   │  ├─ initializer
+   │  │  └─ If: `Bottom`
+   │  │     ├─ condition
+   │  │     │  └─ Path: `Bool`
+   │  │     │     ├─ name: `c`
+   │  │     │     └─ range: [281, 282)
+   │  │     ├─ then_branch
+   │  │     │  └─ Block: `Bottom`
+   │  │     │     ├─ tail
+   │  │     │     │  └─ Return: `Bottom`
+   │  │     │     │     ├─ Integer: `I32`
+   │  │     │     │     │  ├─ value: `1`
+   │  │     │     │     │  └─ range: [292, 293)
+   │  │     │     │     └─ range: [285, 293)
+   │  │     │     └─ range: [283, 295)
+   │  │     ├─ else_branch
+   │  │     │  └─ Block: `Bottom`
+   │  │     │     ├─ tail
+   │  │     │     │  └─ Return: `Bottom`
+   │  │     │     │     ├─ Integer: `I32`
+   │  │     │     │     │  ├─ value: `2`
+   │  │     │     │     │  └─ range: [310, 311)
+   │  │     │     │     └─ range: [303, 311)
+   │  │     │     └─ range: [301, 313)
+   │  │     └─ range: [278, 313)
+   │  └─ range: [266, 314)
+   ├─ Let
+   │  ├─ name: `later`
+   │  │  ├─ type: `U64`
+   │  │  └─ range: [323, 328)
+   │  ├─ initializer
+   │  │  └─ If: `U64`
+   │  │     ├─ condition
+   │  │     │  └─ Path: `Bool`
+   │  │     │     ├─ name: `c`
+   │  │     │     └─ range: [334, 335)
+   │  │     ├─ then_branch
+   │  │     │  └─ Block: `U64`
+   │  │     │     ├─ tail
+   │  │     │     │  └─ Return: `Bottom`
+   │  │     │     │     ├─ Integer: `I32`
+   │  │     │     │     │  ├─ value: `3`
+   │  │     │     │     │  └─ range: [345, 346)
+   │  │     │     │     └─ range: [338, 346)
+   │  │     │     └─ range: [336, 348)
+   │  │     ├─ else_branch
+   │  │     │  └─ Block: `U64`
+   │  │     │     ├─ tail
+   │  │     │     │  └─ Return: `Bottom`
+   │  │     │     │     ├─ Integer: `I32`
+   │  │     │     │     │  ├─ value: `4`
+   │  │     │     │     │  └─ range: [363, 364)
+   │  │     │     │     └─ range: [356, 364)
+   │  │     │     └─ range: [354, 366)
+   │  │     └─ range: [331, 366)
+   │  └─ range: [319, 367)
+   ├─ Let
+   │  ├─ name: `used`
+   │  │  ├─ type: `U64`
+   │  │  └─ range: [376, 380)
+   │  ├─ annotation: `U64`
+   │  │  └─ range: [382, 385)
+   │  ├─ initializer
+   │  │  └─ Path: `U64`
+   │  │     ├─ name: `later`
+   │  │     └─ range: [388, 393)
+   │  └─ range: [372, 394)
+   ├─ tail
+   │  └─ Integer: `I32`
+   │     ├─ value: `0`
+   │     └─ range: [399, 400)
+   └─ range: [260, 402)

@@ -40,8 +40,6 @@ An annotation is a **type expression**: what the user wrote for a type, which de
 > An annotation becomes a type in two steps:
 > 1. **lowering** (AST lowering): the syntax becomes a type expression in the HIR, e.g. the path `I32`. It's still just a name.
 > 2. **resolving** (type checking): the type expression becomes a `Ty`, e.g. the built-in 32-bit integer type, by `resolve_type_expression`.
->
-> Resolving is part of type checking, not of AST lowering, since it needs to know what names mean: today, a name can only be a primitive, but once blueberry has user-defined types, `Point` will need to be looked up the same way as a value path.
 
 Type expressions nest (e.g., `(I32, (Bool, U64))`), so every type expression gets its own handle in a `HirNodeStore` (see [Bodies](#bodies)), and a tuple type expression refers to its elements by handle. A signature has its own store, and so does each body, and both are built by the same `HirNodeStoreBuilder`. It also records in a `HirNodeRanges` where each type expression came from, so that an unknown name inside a tuple (e.g., `Foo` in `(I32, Foo)`) is reported at the name itself.
 
@@ -53,7 +51,7 @@ A signature is kept separate from its body, so that `f` can call `g` using only 
 
 This only works because blueberry requires every signature to be fully annotated, and so the header alone says what the type is.
 
-_In the code:_ `signature::hir_of(d)`, a `Signature` (either a `FunctionSignature` or a `ConstantSignature`, lowered by the `SignatureLowerer` in `ast_lowering/signature_lowerer.rs`), its ranges `signature::ranges_of(d)`, and as a type, `signature::type_of(d)`; annotations are lowered into the HIR by `lower_type_expression` (`ast_lowering/type_expression_lowering.rs`), then turned into types by `resolve_type_expression` (`type_checking/type_expression_resolution.rs`)
+_In the code:_ `signature::hir_of(d)`, a `Signature` (either a `FunctionSignature` or a `ConstantSignature`, lowered by the `AstSignatureLowerer` in `ast_lowering/ast_signature_lowerer.rs`), its ranges `signature::ranges_of(d)`, and as a type, `signature::type_of(d)`; annotations are lowered into the HIR by `lower_type_expression` (`ast_lowering/type_expression_lowering.rs`), then turned into types by `resolve_type_expression` (`type_checking/type_expression_resolution.rs`)
 
 Every query here and below takes a `Definition` (a function or a constant), rather than having one query per kind of definition: `Definition` is a salsa **supertype** (an enum of the two salsa keys, `FunctionKey` and `ConstantKey`), so a single query can be keyed by either, and only matches on the kind where the two genuinely differ (e.g., `body::semantics_of` checks a function body against its return type, and a constant body against its declared type).
 
@@ -152,7 +150,7 @@ main's body (HIR)
 
 An `ImportList` is a flat list of paths from all the file's `import` declarations. Each path (e.g., `shapes::circle`) names a module, i.e., a file (`shapes/circle.bb`), which the `ModuleMap` finds. The module is brought into scope under the path's last segment (`circle`), and its definitions are then reached through a qualified path (e.g., `circle::area`). Only a module can be imported, never a single definition, so that `circle::area` always reads the same way, wherever it's used.
 
-An import naming no module (e.g., `import shapes::nope;`) is reported once, at the import (`import_diagnostics_of`). Its name is still brought into scope, but as a failed import, so that every path through it (e.g., `nope::area`) silently gets the `Error` type rather than reporting the same problem again (see [Resilience](#resilience)).
+An import naming no module (e.g., `import shapes::nope;`) is reported once, at the import (`file_diagnostics_of`). Its name is still brought into scope, but as a failed import, so that every path through it (e.g., `nope::area`) silently gets the `Error` type rather than reporting the same problem again (see [Resilience](#resilience)).
 
 ### Scope Trees
 
@@ -614,7 +612,7 @@ Once the walk is over, every unknown is replaced with its solution:
 The diagnostic points at where the unknown came from. Each general variable records its **origin** when it's created: the `let` binding it was made for (`let t = ..` without an annotation), or the expression it was made for (e.g., an `if` whose branches all diverge). When two variables are unified, a binding origin wins over an expression origin, since a binding is something the user can annotate:
 
 ```
-[E0282] Error: type annotations needed
+[E0410] Error: type annotations needed
  2 │     let t = loop {};
    │         ┬ consider giving `t` an explicit type
  3 │     let y = t.0;
@@ -684,13 +682,13 @@ The syntax error cases don't show up in `blueberry check` today, since the drive
 
 ### Diagnostics
 
-Semantic diagnostics come from three places:
+Semantic diagnostics come from three places, which `semantic_diagnostics_of` gathers for a file, in source order:
 
 | Source | Covers | Where |
 |---|---|---|
-| Type checker | everything inside a body, including `let` annotations | `body::semantics_of`, then `resolve` |
-| `definition_diagnostics_of` | unknown types in signatures | `semantic_analysis.rs:288-296` |
-| `import_diagnostics_of` | imports that point nowhere | `semantic_analysis.rs:312` |
+| `body_diagnostics_of` | everything the type checker finds inside a body, including `let` annotations | `body::semantics_of`, then `resolve` |
+| `signature_diagnostics_of` | unknown types in signatures, and parameters that share a name | `semantic_analysis.rs` |
+| `file_diagnostics_of` | imports that point nowhere, and definitions in the same scope that share a name | `semantic_analysis.rs` |
 
 While walking a body, the type checker records each problem as an `UnresolvedSemanticDiagnostic`, which points at HIR handles rather than positions in the text, so that the `BodySemantics` stays unchanged when text only moves. A type mismatch records the expected and found types, and a **cause**: why that type was required (e.g., an `if` and `else` disagreeing, or a missing `else`).
 

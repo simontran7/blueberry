@@ -1,0 +1,62 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/calls.bb
+---
+function main()
+└─ Block: `()`
+   ├─ Expression;
+   │  ├─ Binary: `{error}`
+   │  │  ├─ operator: `+`
+   │  │  ├─ lhs
+   │  │  │  └─ Unary: `{error}`
+   │  │  │     ├─ operator: `-`
+   │  │  │     ├─ operand
+   │  │  │     │  └─ Call: `{error}`
+   │  │  │     │     ├─ callee
+   │  │  │     │     │  └─ Path: `{error}`
+   │  │  │     │     │     ├─ name: `f`
+   │  │  │     │     │     └─ range: [19, 20)
+   │  │  │     │     └─ range: [19, 22)
+   │  │  │     └─ range: [18, 22)
+   │  │  ├─ rhs
+   │  │  │  └─ Call: `{error}`
+   │  │  │     ├─ callee
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `g`
+   │  │  │     │     └─ range: [25, 26)
+   │  │  │     ├─ argument
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `x`
+   │  │  │     │     └─ range: [27, 28)
+   │  │  │     ├─ argument
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `y`
+   │  │  │     │     └─ range: [30, 31)
+   │  │  │     └─ range: [25, 32)
+   │  │  └─ range: [18, 32)
+   │  └─ range: [18, 33)
+   ├─ Expression;
+   │  ├─ Call: `{error}`
+   │  │  ├─ callee
+   │  │  │  └─ Call: `{error}`
+   │  │  │     ├─ callee
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `h`
+   │  │  │     │     └─ range: [38, 39)
+   │  │  │     └─ range: [38, 41)
+   │  │  └─ range: [38, 43)
+   │  └─ range: [38, 44)
+   ├─ Expression;
+   │  ├─ Call: `{error}`
+   │  │  ├─ callee
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `k`
+   │  │  │     └─ range: [49, 50)
+   │  │  ├─ argument
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `x`
+   │  │  │     └─ range: [51, 52)
+   │  │  └─ range: [49, 53)
+   │  └─ range: [49, 54)
+   └─ range: [12, 56)

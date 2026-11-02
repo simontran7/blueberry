@@ -1,291 +1,627 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-expression: "HirBodyDumper::dump_file(&db, file, DumpTypes::Include)"
+expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/errors.bb
 ---
 constant WRONG: Bool
-└─ Integer 5 20..21: I32
+└─ Integer: `I32`
+   ├─ value: `5`
+   └─ range: [20, 21)
 
 constant UNKNOWN: Foo
-└─ Integer 5 44..45: {error}
+└─ Integer: `{error}`
+   ├─ value: `5`
+   └─ range: [44, 45)
 
 function mismatches(x: I32) -> Bool
-└─ Block 80..163: {error}
-   ├─ Let a: Bool
-   │  ├─ type: Bool
-   │  └─ initializer: Integer 1 100..101: I32
-   ├─ Let b: I32
-   │  └─ initializer: Binary + 115..123: I32
-   │     ├─ Path x 115..116: I32
-   │     └─ Boolean true 119..123: Bool
-   ├─ Expression ;
-   │  └─ If 129..154: {error}
-   │     ├─ condition: Path x 132..133: I32
-   │     ├─ then: Block 134..139: I32
-   │     │  └─ tail: Integer 1 136..137: I32
-   │     └─ else: Block 145..154: Bool
-   │        └─ tail: Boolean false 147..152: Bool
-   └─ tail: Path x 160..161: I32
+└─ Block: `{error}`
+   ├─ Let
+   │  ├─ name: `a`
+   │  │  ├─ type: `Bool`
+   │  │  └─ range: [90, 91)
+   │  ├─ annotation: `Bool`
+   │  │  └─ range: [93, 97)
+   │  ├─ initializer
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `1`
+   │  │     └─ range: [100, 101)
+   │  └─ range: [86, 102)
+   ├─ Let
+   │  ├─ name: `b`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [111, 112)
+   │  ├─ initializer
+   │  │  └─ Binary: `I32`
+   │  │     ├─ operator: `+`
+   │  │     ├─ lhs
+   │  │     │  └─ Path: `I32`
+   │  │     │     ├─ name: `x`
+   │  │     │     └─ range: [115, 116)
+   │  │     ├─ rhs
+   │  │     │  └─ Boolean: `Bool`
+   │  │     │     ├─ value: `true`
+   │  │     │     └─ range: [119, 123)
+   │  │     └─ range: [115, 123)
+   │  └─ range: [107, 124)
+   ├─ Expression;
+   │  ├─ If: `{error}`
+   │  │  ├─ condition
+   │  │  │  └─ Path: `I32`
+   │  │  │     ├─ name: `x`
+   │  │  │     └─ range: [132, 133)
+   │  │  ├─ then_branch
+   │  │  │  └─ Block: `I32`
+   │  │  │     ├─ tail
+   │  │  │     │  └─ Integer: `I32`
+   │  │  │     │     ├─ value: `1`
+   │  │  │     │     └─ range: [136, 137)
+   │  │  │     └─ range: [134, 139)
+   │  │  ├─ else_branch
+   │  │  │  └─ Block: `Bool`
+   │  │  │     ├─ tail
+   │  │  │     │  └─ Boolean: `Bool`
+   │  │  │     │     ├─ value: `false`
+   │  │  │     │     └─ range: [147, 152)
+   │  │  │     └─ range: [145, 154)
+   │  │  └─ range: [129, 154)
+   │  └─ range: [129, 155)
+   ├─ tail
+   │  └─ Path: `I32`
+   │     ├─ name: `x`
+   │     └─ range: [160, 161)
+   └─ range: [80, 163)
 
 function names()
-└─ Block 178..247: ()
-   ├─ Let a: {error}
-   │  └─ initializer: Path missing 192..199: {error}
-   ├─ Let b: {error}
-   │  ├─ type: Baz
-   │  └─ initializer: Integer 1 218..219: {error}
-   └─ Expression ;
-      └─ Call 225..244: {error}
-         ├─ callee: Path missing_function 225..241: {error}
-         └─ argument: Integer 1 242..243: I32
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `a`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [188, 189)
+   │  ├─ initializer
+   │  │  └─ Path: `{error}`
+   │  │     ├─ name: `missing`
+   │  │     └─ range: [192, 199)
+   │  └─ range: [184, 200)
+   ├─ Let
+   │  ├─ name: `b`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [209, 210)
+   │  ├─ annotation: `Baz`
+   │  │  └─ range: [212, 215)
+   │  ├─ initializer
+   │  │  └─ Integer: `{error}`
+   │  │     ├─ value: `1`
+   │  │     └─ range: [218, 219)
+   │  └─ range: [205, 220)
+   ├─ Expression;
+   │  ├─ Call: `{error}`
+   │  │  ├─ callee
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `missing_function`
+   │  │  │     └─ range: [225, 241)
+   │  │  ├─ argument
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `1`
+   │  │  │     └─ range: [242, 243)
+   │  │  └─ range: [225, 244)
+   │  └─ range: [225, 245)
+   └─ range: [178, 247)
 
 function calls(x: I32)
-└─ Block 268..328: ()
-   ├─ Expression ;
-   │  └─ Call 274..278: {error}
-   │     ├─ callee: Path x 274..275: I32
-   │     └─ argument: Integer 1 276..277: I32
-   ├─ Expression ;
-   │  └─ Call 284..295: ()
-   │     ├─ callee: Path calls 284..289: (I32) -> ()
-   │     ├─ argument: Integer 1 290..291: I32
-   │     └─ argument: Integer 2 293..294: I32
-   ├─ Expression ;
-   │  └─ Call 301..312: ()
-   │     ├─ callee: Path calls 301..306: (I32) -> ()
-   │     └─ argument: Boolean true 307..311: Bool
-   └─ Expression ;
-      └─ Call 318..325: ()
-         └─ callee: Path calls 318..323: (I32) -> ()
+└─ Block: `()`
+   ├─ Expression;
+   │  ├─ Call: `{error}`
+   │  │  ├─ callee
+   │  │  │  └─ Path: `I32`
+   │  │  │     ├─ name: `x`
+   │  │  │     └─ range: [274, 275)
+   │  │  ├─ argument
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `1`
+   │  │  │     └─ range: [276, 277)
+   │  │  └─ range: [274, 278)
+   │  └─ range: [274, 279)
+   ├─ Expression;
+   │  ├─ Call: `()`
+   │  │  ├─ callee
+   │  │  │  └─ Path: `(I32) -> ()`
+   │  │  │     ├─ name: `calls`
+   │  │  │     └─ range: [284, 289)
+   │  │  ├─ argument
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `1`
+   │  │  │     └─ range: [290, 291)
+   │  │  ├─ argument
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `2`
+   │  │  │     └─ range: [293, 294)
+   │  │  └─ range: [284, 295)
+   │  └─ range: [284, 296)
+   ├─ Expression;
+   │  ├─ Call: `()`
+   │  │  ├─ callee
+   │  │  │  └─ Path: `(I32) -> ()`
+   │  │  │     ├─ name: `calls`
+   │  │  │     └─ range: [301, 306)
+   │  │  ├─ argument
+   │  │  │  └─ Boolean: `Bool`
+   │  │  │     ├─ value: `true`
+   │  │  │     └─ range: [307, 311)
+   │  │  └─ range: [301, 312)
+   │  └─ range: [301, 313)
+   ├─ Expression;
+   │  ├─ Call: `()`
+   │  │  ├─ callee
+   │  │  │  └─ Path: `(I32) -> ()`
+   │  │  │     ├─ name: `calls`
+   │  │  │     └─ range: [318, 323)
+   │  │  └─ range: [318, 325)
+   │  └─ range: [318, 326)
+   └─ range: [268, 328)
 
 function operators(c: Bool)
-└─ Block 354..432: ()
-   ├─ Let a: {error}
-   │  └─ initializer: Unary - 368..370: {error}
-   │     └─ Path c 369..370: Bool
-   ├─ Let b: {error}
-   │  └─ initializer: Binary + 384..389: {error}
-   │     ├─ Path c 384..385: Bool
-   │     └─ Path c 388..389: Bool
-   ├─ Let d: Bool
-   │  └─ initializer: Unary not 403..408: Bool
-   │     └─ Integer 1 407..408: I32
-   └─ Let e: Bool
-      └─ initializer: Binary and 422..429: Bool
-         ├─ Integer 1 422..423: I32
-         └─ Path c 428..429: Bool
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `a`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [364, 365)
+   │  ├─ initializer
+   │  │  └─ Unary: `{error}`
+   │  │     ├─ operator: `-`
+   │  │     ├─ operand
+   │  │     │  └─ Path: `Bool`
+   │  │     │     ├─ name: `c`
+   │  │     │     └─ range: [369, 370)
+   │  │     └─ range: [368, 370)
+   │  └─ range: [360, 371)
+   ├─ Let
+   │  ├─ name: `b`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [380, 381)
+   │  ├─ initializer
+   │  │  └─ Binary: `{error}`
+   │  │     ├─ operator: `+`
+   │  │     ├─ lhs
+   │  │     │  └─ Path: `Bool`
+   │  │     │     ├─ name: `c`
+   │  │     │     └─ range: [384, 385)
+   │  │     ├─ rhs
+   │  │     │  └─ Path: `Bool`
+   │  │     │     ├─ name: `c`
+   │  │     │     └─ range: [388, 389)
+   │  │     └─ range: [384, 389)
+   │  └─ range: [376, 390)
+   ├─ Let
+   │  ├─ name: `d`
+   │  │  ├─ type: `Bool`
+   │  │  └─ range: [399, 400)
+   │  ├─ initializer
+   │  │  └─ Unary: `Bool`
+   │  │     ├─ operator: `not`
+   │  │     ├─ operand
+   │  │     │  └─ Integer: `I32`
+   │  │     │     ├─ value: `1`
+   │  │     │     └─ range: [407, 408)
+   │  │     └─ range: [403, 408)
+   │  └─ range: [395, 409)
+   ├─ Let
+   │  ├─ name: `e`
+   │  │  ├─ type: `Bool`
+   │  │  └─ range: [418, 419)
+   │  ├─ initializer
+   │  │  └─ Binary: `Bool`
+   │  │     ├─ operator: `and`
+   │  │     ├─ lhs
+   │  │     │  └─ Integer: `I32`
+   │  │     │     ├─ value: `1`
+   │  │     │     └─ range: [422, 423)
+   │  │     ├─ rhs
+   │  │     │  └─ Path: `Bool`
+   │  │     │     ├─ name: `c`
+   │  │     │     └─ range: [428, 429)
+   │  │     └─ range: [422, 429)
+   │  └─ range: [414, 430)
+   └─ range: [354, 432)
 
 function control_flow() -> I32
-└─ Block 461..546: Bottom
-   ├─ Expression ;
-   │  └─ Break 467..472: Bottom
-   ├─ Expression ;
-   │  └─ Continue 478..486: Bottom
+└─ Block: `Bottom`
+   ├─ Expression;
+   │  ├─ Break: `Bottom`
+   │  │  └─ range: [467, 472)
+   │  └─ range: [467, 473)
+   ├─ Expression;
+   │  ├─ Continue: `Bottom`
+   │  │  └─ range: [478, 486)
+   │  └─ range: [478, 487)
    ├─ Expression
-   │  └─ Loop While 492..527: ()
-   │     └─ Block 492..527: ()
-   │        └─ tail: If 492..527: ()
-   │           ├─ condition: Boolean true 498..502: Bool
-   │           ├─ then: Block 503..527: Bottom
-   │           │  └─ Expression ;
-   │           │     └─ Break 513..520: Bottom
-   │           │        └─ Integer 1 519..520: I32
-   │           └─ else: Break 492..527: Bottom
-   └─ Expression ;
-      └─ Return 532..543: Bottom
-         └─ Boolean true 539..543: Bool
+   │  ├─ Loop: `()`
+   │  │  ├─ source: `while`
+   │  │  ├─ body
+   │  │  │  └─ Block: `()`
+   │  │  │     ├─ tail
+   │  │  │     │  └─ If: `()`
+   │  │  │     │     ├─ condition
+   │  │  │     │     │  └─ Boolean: `Bool`
+   │  │  │     │     │     ├─ value: `true`
+   │  │  │     │     │     └─ range: [498, 502)
+   │  │  │     │     ├─ then_branch
+   │  │  │     │     │  └─ Block: `Bottom`
+   │  │  │     │     │     ├─ Expression;
+   │  │  │     │     │     │  ├─ Break: `Bottom`
+   │  │  │     │     │     │  │  ├─ Integer: `I32`
+   │  │  │     │     │     │  │  │  ├─ value: `1`
+   │  │  │     │     │     │  │  │  └─ range: [519, 520)
+   │  │  │     │     │     │  │  └─ range: [513, 520)
+   │  │  │     │     │     │  └─ range: [513, 521)
+   │  │  │     │     │     └─ range: [503, 527)
+   │  │  │     │     ├─ else_branch
+   │  │  │     │     │  └─ Break: `Bottom`
+   │  │  │     │     │     └─ range: [492, 527)
+   │  │  │     │     └─ range: [492, 527)
+   │  │  │     └─ range: [492, 527)
+   │  │  └─ range: [492, 527)
+   │  └─ range: [492, 527)
+   ├─ Expression;
+   │  ├─ Return: `Bottom`
+   │  │  ├─ Boolean: `Bool`
+   │  │  │  ├─ value: `true`
+   │  │  │  └─ range: [539, 543)
+   │  │  └─ range: [532, 543)
+   │  └─ range: [532, 544)
+   └─ range: [461, 546)
 
 constant RETURNS: I32
-└─ Return 569..577: Bottom
-   └─ Integer 1 576..577: I32
+└─ Return: `Bottom`
+   ├─ Integer: `I32`
+   │  ├─ value: `1`
+   │  └─ range: [576, 577)
+   └─ range: [569, 577)
 
 function assignments()
-└─ Block 599..634: ()
-   ├─ Expression ;
-   │  └─ Assignment 605..620: ()
-   │     ├─ Path assignments 605..616: () -> ()
-   │     └─ Integer 1 619..620: I32
-   └─ Expression ;
-      └─ Assignment 626..631: ()
-         ├─ Integer 1 626..627: I32
-         └─ Integer 2 630..631: I32
+└─ Block: `()`
+   ├─ Expression;
+   │  ├─ Assignment: `()`
+   │  │  ├─ target
+   │  │  │  └─ Path: `() -> ()`
+   │  │  │     ├─ name: `assignments`
+   │  │  │     └─ range: [605, 616)
+   │  │  ├─ value
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `1`
+   │  │  │     └─ range: [619, 620)
+   │  │  └─ range: [605, 620)
+   │  └─ range: [605, 621)
+   ├─ Expression;
+   │  ├─ Assignment: `()`
+   │  │  ├─ target
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `1`
+   │  │  │     └─ range: [626, 627)
+   │  │  ├─ value
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `2`
+   │  │  │     └─ range: [630, 631)
+   │  │  └─ range: [626, 631)
+   │  └─ range: [626, 632)
+   └─ range: [599, 634)
 
 function no_tail() -> I32
-└─ Block 658..676: {error}
-   └─ Let x: I32
-      └─ initializer: Integer 1 672..673: I32
+└─ Block: `{error}`
+   ├─ Let
+   │  ├─ name: `x`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [668, 669)
+   │  ├─ initializer
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `1`
+   │  │     └─ range: [672, 673)
+   │  └─ range: [664, 674)
+   └─ range: [658, 676)
 
 function if_without_else(c: Bool)
-└─ Block 708..726: ()
-   └─ tail: If 714..724: ()
-      ├─ condition: Path c 717..718: Bool
-      └─ then: Block 719..724: {error}
-         └─ tail: Integer 1 721..722: I32
+└─ Block: `()`
+   ├─ tail
+   │  └─ If: `()`
+   │     ├─ condition
+   │     │  └─ Path: `Bool`
+   │     │     ├─ name: `c`
+   │     │     └─ range: [717, 718)
+   │     ├─ then_branch
+   │     │  └─ Block: `{error}`
+   │     │     ├─ tail
+   │     │     │  └─ Integer: `I32`
+   │     │     │     ├─ value: `1`
+   │     │     │     └─ range: [721, 722)
+   │     │     └─ range: [719, 724)
+   │     └─ range: [714, 724)
+   └─ range: [708, 726)
 
 function unknown_return() -> Missing
-└─ Block 761..770: {error}
-   └─ tail: Integer 5 767..768: {error}
+└─ Block: `{error}`
+   ├─ tail
+   │  └─ Integer: `{error}`
+   │     ├─ value: `5`
+   │     └─ range: [767, 768)
+   └─ range: [761, 770)
 
 function poisoned()
-└─ Block 788..865: ()
-   ├─ Let a: {error}
-   │  └─ initializer: Binary + 802..813: {error}
-   │     ├─ Path missing 802..809: {error}
-   │     └─ Integer 1 812..813: {error}
-   ├─ Let b: {error}
-   │  └─ initializer: Call 827..836: {error}
-   │     └─ callee: Path missing 827..834: {error}
-   └─ Let c: I32
-      ├─ type: I32
-      └─ initializer: Path missing 855..862: {error}
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `a`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [798, 799)
+   │  ├─ initializer
+   │  │  └─ Binary: `{error}`
+   │  │     ├─ operator: `+`
+   │  │     ├─ lhs
+   │  │     │  └─ Path: `{error}`
+   │  │     │     ├─ name: `missing`
+   │  │     │     └─ range: [802, 809)
+   │  │     ├─ rhs
+   │  │     │  └─ Integer: `{error}`
+   │  │     │     ├─ value: `1`
+   │  │     │     └─ range: [812, 813)
+   │  │     └─ range: [802, 813)
+   │  └─ range: [794, 814)
+   ├─ Let
+   │  ├─ name: `b`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [823, 824)
+   │  ├─ initializer
+   │  │  └─ Call: `{error}`
+   │  │     ├─ callee
+   │  │     │  └─ Path: `{error}`
+   │  │     │     ├─ name: `missing`
+   │  │     │     └─ range: [827, 834)
+   │  │     └─ range: [827, 836)
+   │  └─ range: [819, 837)
+   ├─ Let
+   │  ├─ name: `c`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [846, 847)
+   │  ├─ annotation: `I32`
+   │  │  └─ range: [849, 852)
+   │  ├─ initializer
+   │  │  └─ Path: `{error}`
+   │  │     ├─ name: `missing`
+   │  │     └─ range: [855, 862)
+   │  └─ range: [842, 863)
+   └─ range: [788, 865)
 
 function negations(u: U64)
-└─ Block 890..982: ()
-   ├─ Let a: {error}
-   │  └─ initializer: Unary - 904..906: {error}
-   │     └─ Path u 905..906: U64
-   ├─ Let b: U32
-   │  ├─ type: U32
-   │  └─ initializer: Unary - 925..927: {error}
-   │     └─ Integer 5 926..927: U32
-   ├─ Let c: U64
-   │  └─ initializer: Unary - 941..943: U64
-   │     └─ Integer 1 942..943: U64
-   ├─ Let d: U64
-   │  ├─ type: U64
-   │  └─ initializer: Path c 962..963: U64
-   └─ Let e: I32
-      └─ initializer: Unary - 977..979: I32
-         └─ Integer 2 978..979: I32
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `a`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [900, 901)
+   │  ├─ initializer
+   │  │  └─ Unary: `{error}`
+   │  │     ├─ operator: `-`
+   │  │     ├─ operand
+   │  │     │  └─ Path: `U64`
+   │  │     │     ├─ name: `u`
+   │  │     │     └─ range: [905, 906)
+   │  │     └─ range: [904, 906)
+   │  └─ range: [896, 907)
+   ├─ Let
+   │  ├─ name: `b`
+   │  │  ├─ type: `U32`
+   │  │  └─ range: [916, 917)
+   │  ├─ annotation: `U32`
+   │  │  └─ range: [919, 922)
+   │  ├─ initializer
+   │  │  └─ Unary: `{error}`
+   │  │     ├─ operator: `-`
+   │  │     ├─ operand
+   │  │     │  └─ Integer: `U32`
+   │  │     │     ├─ value: `5`
+   │  │     │     └─ range: [926, 927)
+   │  │     └─ range: [925, 927)
+   │  └─ range: [912, 928)
+   ├─ Let
+   │  ├─ name: `c`
+   │  │  ├─ type: `U64`
+   │  │  └─ range: [937, 938)
+   │  ├─ initializer
+   │  │  └─ Unary: `U64`
+   │  │     ├─ operator: `-`
+   │  │     ├─ operand
+   │  │     │  └─ Integer: `U64`
+   │  │     │     ├─ value: `1`
+   │  │     │     └─ range: [942, 943)
+   │  │     └─ range: [941, 943)
+   │  └─ range: [933, 944)
+   ├─ Let
+   │  ├─ name: `d`
+   │  │  ├─ type: `U64`
+   │  │  └─ range: [953, 954)
+   │  ├─ annotation: `U64`
+   │  │  └─ range: [956, 959)
+   │  ├─ initializer
+   │  │  └─ Path: `U64`
+   │  │     ├─ name: `c`
+   │  │     └─ range: [962, 963)
+   │  └─ range: [949, 964)
+   ├─ Let
+   │  ├─ name: `e`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [973, 974)
+   │  ├─ initializer
+   │  │  └─ Unary: `I32`
+   │  │     ├─ operator: `-`
+   │  │     ├─ operand
+   │  │     │  └─ Integer: `I32`
+   │  │     │     ├─ value: `2`
+   │  │     │     └─ range: [978, 979)
+   │  │     └─ range: [977, 979)
+   │  └─ range: [969, 980)
+   └─ range: [890, 982)
 
 function rustc_style(c: Bool) -> I32
-└─ Block 1017..1097: Bottom
-   ├─ Let a: I32
-   │  ├─ type: I32
-   │  └─ initializer: If 1036..1046: {error}
-   │     ├─ condition: Path c 1039..1040: Bool
-   │     └─ then: Block 1041..1046: I32
-   │        └─ tail: Integer 1 1043..1044: I32
-   ├─ Let b: I32
-   │  └─ initializer: Integer 1 1060..1061: I32
-   ├─ Let d: Bool
-   │  ├─ type: Bool
-   │  └─ initializer: Path b 1081..1082: I32
-   └─ Expression ;
-      └─ Return 1088..1094: Bottom
+└─ Block: `Bottom`
+   ├─ Let
+   │  ├─ name: `a`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [1027, 1028)
+   │  ├─ annotation: `I32`
+   │  │  └─ range: [1030, 1033)
+   │  ├─ initializer
+   │  │  └─ If: `{error}`
+   │  │     ├─ condition
+   │  │     │  └─ Path: `Bool`
+   │  │     │     ├─ name: `c`
+   │  │     │     └─ range: [1039, 1040)
+   │  │     ├─ then_branch
+   │  │     │  └─ Block: `I32`
+   │  │     │     ├─ tail
+   │  │     │     │  └─ Integer: `I32`
+   │  │     │     │     ├─ value: `1`
+   │  │     │     │     └─ range: [1043, 1044)
+   │  │     │     └─ range: [1041, 1046)
+   │  │     └─ range: [1036, 1046)
+   │  └─ range: [1023, 1047)
+   ├─ Let
+   │  ├─ name: `b`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [1056, 1057)
+   │  ├─ initializer
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `1`
+   │  │     └─ range: [1060, 1061)
+   │  └─ range: [1052, 1062)
+   ├─ Let
+   │  ├─ name: `d`
+   │  │  ├─ type: `Bool`
+   │  │  └─ range: [1071, 1072)
+   │  ├─ annotation: `Bool`
+   │  │  └─ range: [1074, 1078)
+   │  ├─ initializer
+   │  │  └─ Path: `I32`
+   │  │     ├─ name: `b`
+   │  │     └─ range: [1081, 1082)
+   │  └─ range: [1067, 1083)
+   ├─ Expression;
+   │  ├─ Return: `Bottom`
+   │  │  └─ range: [1088, 1094)
+   │  └─ range: [1088, 1095)
+   └─ range: [1017, 1097)
 
 function wrong_tail() -> I32
-└─ Block 1124..1136: {error}
-   └─ tail: Boolean true 1130..1134: Bool
+└─ Block: `{error}`
+   ├─ tail
+   │  └─ Boolean: `Bool`
+   │     ├─ value: `true`
+   │     └─ range: [1130, 1134)
+   └─ range: [1124, 1136)
 
 function wrong_return(c: Bool) -> I32
-└─ Block 1172..1220: I32
+└─ Block: `I32`
    ├─ Expression
-   │  └─ If 1178..1212: ()
-   │     ├─ condition: Path c 1181..1182: Bool
-   │     └─ then: Block 1183..1212: Bottom
-   │        └─ Expression ;
-   │           └─ Return 1193..1205: Bottom
-   │              └─ Boolean false 1200..1205: Bool
-   └─ tail: Integer 0 1217..1218: I32
+   │  ├─ If: `()`
+   │  │  ├─ condition
+   │  │  │  └─ Path: `Bool`
+   │  │  │     ├─ name: `c`
+   │  │  │     └─ range: [1181, 1182)
+   │  │  ├─ then_branch
+   │  │  │  └─ Block: `Bottom`
+   │  │  │     ├─ Expression;
+   │  │  │     │  ├─ Return: `Bottom`
+   │  │  │     │  │  ├─ Boolean: `Bool`
+   │  │  │     │  │  │  ├─ value: `false`
+   │  │  │     │  │  │  └─ range: [1200, 1205)
+   │  │  │     │  │  └─ range: [1193, 1205)
+   │  │  │     │  └─ range: [1193, 1206)
+   │  │  │     └─ range: [1183, 1212)
+   │  │  └─ range: [1178, 1212)
+   │  └─ range: [1178, 1212)
+   ├─ tail
+   │  └─ Integer: `I32`
+   │     ├─ value: `0`
+   │     └─ range: [1217, 1218)
+   └─ range: [1172, 1220)
 
 function negated_later()
-└─ Block 1243..1282: ()
-   ├─ Let y: U64
-   │  └─ initializer: Unary - 1257..1259: U64
-   │     └─ Integer 1 1258..1259: U64
-   └─ Let z: U64
-      ├─ type: U64
-      └─ initializer: Path y 1278..1279: U64
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `y`
+   │  │  ├─ type: `U64`
+   │  │  └─ range: [1253, 1254)
+   │  ├─ initializer
+   │  │  └─ Unary: `U64`
+   │  │     ├─ operator: `-`
+   │  │     ├─ operand
+   │  │     │  └─ Integer: `U64`
+   │  │     │     ├─ value: `1`
+   │  │     │     └─ range: [1258, 1259)
+   │  │     └─ range: [1257, 1259)
+   │  └─ range: [1249, 1260)
+   ├─ Let
+   │  ├─ name: `z`
+   │  │  ├─ type: `U64`
+   │  │  └─ range: [1269, 1270)
+   │  ├─ annotation: `U64`
+   │  │  └─ range: [1272, 1275)
+   │  ├─ initializer
+   │  │  └─ Path: `U64`
+   │  │     ├─ name: `y`
+   │  │     └─ range: [1278, 1279)
+   │  └─ range: [1265, 1280)
+   └─ range: [1243, 1282)
 
 function operator_cannot_be_applied()
-└─ Block 1318..1367: ()
-   ├─ Let a: {error}
-   │  └─ initializer: Binary + 1332..1342: {error}
-   │     ├─ Tuple 1332..1338: (I32, I32)
-   │     │  ├─ Integer 1 1333..1334: I32
-   │     │  └─ Integer 2 1336..1337: I32
-   │     └─ Integer 1 1341..1342: I32
-   └─ Let b: {error}
-      └─ initializer: Binary * 1356..1364: {error}
-         ├─ Boolean true 1356..1360: Bool
-         └─ Integer 2 1363..1364: I32
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `a`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [1328, 1329)
+   │  ├─ initializer
+   │  │  └─ Binary: `{error}`
+   │  │     ├─ operator: `+`
+   │  │     ├─ lhs
+   │  │     │  └─ Tuple: `(I32, I32)`
+   │  │     │     ├─ Integer: `I32`
+   │  │     │     │  ├─ value: `1`
+   │  │     │     │  └─ range: [1333, 1334)
+   │  │     │     ├─ Integer: `I32`
+   │  │     │     │  ├─ value: `2`
+   │  │     │     │  └─ range: [1336, 1337)
+   │  │     │     └─ range: [1332, 1338)
+   │  │     ├─ rhs
+   │  │     │  └─ Integer: `I32`
+   │  │     │     ├─ value: `1`
+   │  │     │     └─ range: [1341, 1342)
+   │  │     └─ range: [1332, 1342)
+   │  └─ range: [1324, 1343)
+   ├─ Let
+   │  ├─ name: `b`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [1352, 1353)
+   │  ├─ initializer
+   │  │  └─ Binary: `{error}`
+   │  │     ├─ operator: `*`
+   │  │     ├─ lhs
+   │  │     │  └─ Boolean: `Bool`
+   │  │     │     ├─ value: `true`
+   │  │     │     └─ range: [1356, 1360)
+   │  │     ├─ rhs
+   │  │     │  └─ Integer: `I32`
+   │  │     │     ├─ value: `2`
+   │  │     │     └─ range: [1363, 1364)
+   │  │     └─ range: [1356, 1364)
+   │  └─ range: [1348, 1365)
+   └─ range: [1318, 1367)
 
 function too_big_for_an_unknown_type()
-└─ Block 1404..1441: ()
-   └─ Let big: {error}
-      ├─ type: Qux
-      └─ initializer: Integer 3000000000 1425..1438: {error}
-
-diagnostics
-  E0308 20..21 '5': mismatched types (expected `Bool`, found `{integer}`)
-  E0412 38..41 'Foo': cannot find type `Foo` in this scope (not found in this scope)
-  E0308 100..101 '1': mismatched types (expected `Bool`, found `{integer}`)
-  E0308 119..123 'true': mismatched types (expected `I32`, found `Bool`)
-  E0308 132..133 'x': mismatched types (expected `Bool`, found `I32`)
-  E0308 147..152 'false': `if` and `else` have incompatible types (expected `{integer}`, found `Bool`)
-    136..137 '1': expected because of this
-  E0308 160..161 'x': mismatched types (expected `Bool`, found `I32`)
-    75..79 'Bool': expected `Bool` because of return type
-  E0425 192..199 'missing': cannot find `missing` in this scope (not found in this scope)
-  E0412 212..215 'Baz': cannot find type `Baz` in this scope (not found in this scope)
-  E0425 225..241 'missin...nction': cannot find `missing_function` in this scope (not found in this scope)
-  E0618 274..278 'x(1)': expected function, found `I32` (only functions can be called)
-    274..275 'x': `x` has type `I32`
-  E0061 284..289 'calls': this function takes 1 argument but 2 arguments were supplied
-    293..294 '2': unexpected argument #2 of type `I32`
-    254..259 'calls': function defined here
-  E0308 307..311 'true': mismatched types (expected `I32`, found `Bool`)
-  E0061 318..323 'calls': this function takes 1 argument but 0 arguments were supplied
-    318..325 'calls()': argument #1 of type `I32` is missing
-    254..259 'calls': function defined here
-  E0600 368..370 '-c': cannot apply unary operator `-` to type `Bool` (cannot apply unary operator `-`)
-  E0369 384..389 'c + c': cannot add `Bool` to `Bool`
-    384..385 'c': Bool
-    388..389 'c': Bool
-  E0308 407..408 '1': mismatched types (expected `Bool`, found `{integer}`)
-  E0308 422..423 '1': mismatched types (expected `Bool`, found `{integer}`)
-  E0268 467..472 'break': `break` outside of a loop (cannot `break` outside of a loop)
-  E0268 478..486 'continue': `continue` outside of a loop (cannot `continue` outside of a loop)
-  E0571 513..520 'break 1': `break` with value from a `while` loop (can only break with a value inside `loop`)
-    help: use `break` on its own without a value inside this `while` loop
-  E0308 539..543 'true': mismatched types (expected `I32`, found `Bool`)
-    457..460 'I32': expected `I32` because of return type
-  E0572 569..577 'return 1': return statement outside of function body
-  E0070 605..620 'assignments = 1': invalid left-hand side of assignment
-    605..616 'assignments': cannot assign to this expression
-  E0308 619..620 '1': mismatched types (expected `() -> ()`, found `{integer}`)
-  E0070 626..631 '1 = 2': invalid left-hand side of assignment
-    626..627 '1': cannot assign to this expression
-  E0308 654..657 'I32': mismatched types (expected `I32`, found `()`)
-    641..648 'no_tail': implicitly returns `()` as its body has no tail or `return` expression
-  E0308 721..722 '1': mismatched types (expected `()`, found `{integer}`)
-  E0412 753..760 'Missing': cannot find type `Missing` in this scope (not found in this scope)
-  E0425 802..809 'missing': cannot find `missing` in this scope (not found in this scope)
-  E0425 827..834 'missing': cannot find `missing` in this scope (not found in this scope)
-  E0425 855..862 'missing': cannot find `missing` in this scope (not found in this scope)
-  E0600 904..906 '-u': cannot apply unary operator `-` to type `U64` (cannot apply unary operator `-`)
-    note: unsigned values cannot be negated
-  E0600 925..927 '-5': cannot apply unary operator `-` to type `U32` (cannot apply unary operator `-`)
-    note: unsigned values cannot be negated
-  E0600 941..943 '-1': cannot apply unary operator `-` to type `U64` (cannot apply unary operator `-`)
-    note: unsigned values cannot be negated
-  E0317 1036..1046 'if c { 1 }': `if` may be missing an `else` clause (expected `I32`, found `()`)
-    note: `if` expressions without `else` evaluate to `()`
-    help: consider adding an `else` block that evaluates to the expected type
-  E0308 1081..1082 'b': mismatched types (expected `Bool`, found `{integer}`)
-  E0069 1088..1094 'return': `return;` in a function whose return type is not `()` (expected `I32`, found `()`)
-    1013..1016 'I32': expected `I32` because of return type
-  E0308 1130..1134 'true': mismatched types (expected `I32`, found `Bool`)
-    1120..1123 'I32': expected `I32` because of return type
-  E0308 1200..1205 'false': mismatched types (expected `I32`, found `Bool`)
-    1168..1171 'I32': expected `I32` because of return type
-  E0600 1257..1259 '-1': cannot apply unary operator `-` to type `U64` (cannot apply unary operator `-`)
-    note: unsigned values cannot be negated
-  E0369 1332..1342 '(1, 2) + 1': cannot add `{integer}` to `({integer}, {integer})`
-    1332..1338 '(1, 2)': ({integer}, {integer})
-    1341..1342 '1': {integer}
-  E0369 1356..1364 'true * 2': cannot multiply `Bool` by `{integer}`
-    1356..1360 'true': Bool
-    1363..1364 '2': {integer}
-  E0412 1419..1422 'Qux': cannot find type `Qux` in this scope (not found in this scope)
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `big`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [1414, 1417)
+   │  ├─ annotation: `Qux`
+   │  │  └─ range: [1419, 1422)
+   │  ├─ initializer
+   │  │  └─ Integer: `{error}`
+   │  │     ├─ value: `3000000000`
+   │  │     └─ range: [1425, 1438)
+   │  └─ range: [1410, 1439)
+   └─ range: [1404, 1441)

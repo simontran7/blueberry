@@ -1,54 +1,125 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-assertion_line: 1336
-expression: "HirBodyDumper::dump_file_with_types(&db, file)"
+expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/unknown_types.bb
 ---
 function after_loop()
-└─ Block 18..59: Bottom
-   ├─ Let t: {error}
-   │  └─ initializer: Loop Loop 32..39: Bottom
-   │     └─ Block 37..39: ()
-   └─ Let y: {error}
-      └─ initializer: Field 0 53..56: {error}
-         └─ Path t 53..54: {error}
+└─ Block: `Bottom`
+   ├─ Let
+   │  ├─ name: `t`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [28, 29)
+   │  ├─ initializer
+   │  │  └─ Loop: `Bottom`
+   │  │     ├─ source: `loop`
+   │  │     ├─ body
+   │  │     │  └─ Block: `()`
+   │  │     │     └─ range: [37, 39)
+   │  │     └─ range: [32, 39)
+   │  └─ range: [24, 40)
+   ├─ Let
+   │  ├─ name: `y`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [49, 50)
+   │  ├─ initializer
+   │  │  └─ Field: `{error}`
+   │  │     ├─ name: `0`
+   │  │     ├─ receiver
+   │  │     │  └─ Path: `{error}`
+   │  │     │     ├─ name: `t`
+   │  │     │     └─ range: [53, 54)
+   │  │     └─ range: [53, 56)
+   │  └─ range: [45, 57)
+   └─ range: [18, 59)
 
 function after_diverging_if()
-└─ Block 87..157: Bottom
-   ├─ Let t: {error}
-   │  └─ initializer: If 101..137: {error}
-   │     ├─ condition: Boolean true 104..108: Bool
-   │     ├─ then: Block 109..120: Bottom
-   │     │  └─ Expression ;
-   │     │     └─ Return 111..117: Bottom
-   │     └─ else: Block 126..137: Bottom
-   │        └─ Expression ;
-   │           └─ Return 128..134: Bottom
-   └─ Let y: {error}
-      └─ initializer: Field 0 151..154: {error}
-         └─ Path t 151..152: {error}
+└─ Block: `Bottom`
+   ├─ Let
+   │  ├─ name: `t`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [97, 98)
+   │  ├─ initializer
+   │  │  └─ If: `{error}`
+   │  │     ├─ condition
+   │  │     │  └─ Boolean: `Bool`
+   │  │     │     ├─ value: `true`
+   │  │     │     └─ range: [104, 108)
+   │  │     ├─ then_branch
+   │  │     │  └─ Block: `Bottom`
+   │  │     │     ├─ Expression;
+   │  │     │     │  ├─ Return: `Bottom`
+   │  │     │     │  │  └─ range: [111, 117)
+   │  │     │     │  └─ range: [111, 118)
+   │  │     │     └─ range: [109, 120)
+   │  │     ├─ else_branch
+   │  │     │  └─ Block: `Bottom`
+   │  │     │     ├─ Expression;
+   │  │     │     │  ├─ Return: `Bottom`
+   │  │     │     │  │  └─ range: [128, 134)
+   │  │     │     │  └─ range: [128, 135)
+   │  │     │     └─ range: [126, 137)
+   │  │     └─ range: [101, 137)
+   │  └─ range: [93, 138)
+   ├─ Let
+   │  ├─ name: `y`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [147, 148)
+   │  ├─ initializer
+   │  │  └─ Field: `{error}`
+   │  │     ├─ name: `0`
+   │  │     ├─ receiver
+   │  │     │  └─ Path: `{error}`
+   │  │     │     ├─ name: `t`
+   │  │     │     └─ range: [151, 152)
+   │  │     └─ range: [151, 154)
+   │  └─ range: [143, 155)
+   └─ range: [87, 157)
 
 function after_diverging_block()
-└─ Block 188..233: Bottom
-   ├─ Let t: {error}
-   │  └─ initializer: Block 202..213: Bottom
-   │     └─ Expression ;
-   │        └─ Return 204..210: Bottom
-   └─ Let y: {error}
-      └─ initializer: Field 0 227..230: {error}
-         └─ Path t 227..228: {error}
+└─ Block: `Bottom`
+   ├─ Let
+   │  ├─ name: `t`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [198, 199)
+   │  ├─ initializer
+   │  │  └─ Block: `Bottom`
+   │  │     ├─ Expression;
+   │  │     │  ├─ Return: `Bottom`
+   │  │     │  │  └─ range: [204, 210)
+   │  │     │  └─ range: [204, 211)
+   │  │     └─ range: [202, 213)
+   │  └─ range: [194, 214)
+   ├─ Let
+   │  ├─ name: `y`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [223, 224)
+   │  ├─ initializer
+   │  │  └─ Field: `{error}`
+   │  │     ├─ name: `0`
+   │  │     ├─ receiver
+   │  │     │  └─ Path: `{error}`
+   │  │     │     ├─ name: `t`
+   │  │     │     └─ range: [227, 228)
+   │  │     └─ range: [227, 230)
+   │  └─ range: [219, 231)
+   └─ range: [188, 233)
 
 function diverging_receiver()
-└─ Block 261..289: Bottom
-   └─ Let y: Bottom
-      └─ initializer: Field 0 275..286: Bottom
-         └─ Loop Loop 276..283: Bottom
-            └─ Block 281..283: ()
-
-diagnostics
-  E0282 28..29 't': type annotations needed (consider giving `t` an explicit type)
-    53..54 't': type must be known at this point
-  E0282 97..98 't': type annotations needed (consider giving `t` an explicit type)
-    151..152 't': type must be known at this point
-  E0282 198..199 't': type annotations needed (consider giving `t` an explicit type)
-    227..228 't': type must be known at this point
+└─ Block: `Bottom`
+   ├─ Let
+   │  ├─ name: `y`
+   │  │  ├─ type: `Bottom`
+   │  │  └─ range: [271, 272)
+   │  ├─ initializer
+   │  │  └─ Field: `Bottom`
+   │  │     ├─ name: `0`
+   │  │     ├─ receiver
+   │  │     │  └─ Loop: `Bottom`
+   │  │     │     ├─ source: `loop`
+   │  │     │     ├─ body
+   │  │     │     │  └─ Block: `()`
+   │  │     │     │     └─ range: [281, 283)
+   │  │     │     └─ range: [276, 283)
+   │  │     └─ range: [275, 286)
+   │  └─ range: [267, 287)
+   └─ range: [261, 289)

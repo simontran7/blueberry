@@ -1,0 +1,49 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/mut.bb
+---
+function f()
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `x`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [19, 20)
+   │  ├─ annotation: `I32`
+   │  │  └─ range: [22, 25)
+   │  ├─ initializer
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `5`
+   │  │     └─ range: [28, 29)
+   │  └─ range: [15, 30)
+   ├─ Let
+   │  ├─ name: `result`
+   │  │  ├─ type: `I32`
+   │  │  ├─ mutable: true
+   │  │  └─ range: [43, 49)
+   │  ├─ initializer
+   │  │  └─ Path: `I32`
+   │  │     ├─ name: `x`
+   │  │     └─ range: [52, 53)
+   │  └─ range: [35, 54)
+   ├─ Expression;
+   │  ├─ Assignment: `()`
+   │  │  ├─ target
+   │  │  │  └─ Path: `I32`
+   │  │  │     ├─ name: `result`
+   │  │  │     └─ range: [59, 65)
+   │  │  ├─ value
+   │  │  │  └─ Binary: `I32`
+   │  │  │     ├─ operator: `+`
+   │  │  │     ├─ lhs
+   │  │  │     │  └─ Path: `I32`
+   │  │  │     │     ├─ name: `result`
+   │  │  │     │     └─ range: [68, 74)
+   │  │  │     ├─ rhs
+   │  │  │     │  └─ Integer: `I32`
+   │  │  │     │     ├─ value: `1`
+   │  │  │     │     └─ range: [77, 78)
+   │  │  │     └─ range: [68, 78)
+   │  │  └─ range: [59, 78)
+   │  └─ range: [59, 79)
+   └─ range: [9, 81)

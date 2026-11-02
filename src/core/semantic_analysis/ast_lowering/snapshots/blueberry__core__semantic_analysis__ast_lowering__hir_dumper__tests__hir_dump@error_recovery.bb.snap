@@ -1,0 +1,46 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/error_recovery.bb
+---
+function f()
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `x`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [26, 27)
+   │  ├─ initializer
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `1`
+   │  │     └─ range: [30, 31)
+   │  └─ range: [22, 32)
+   └─ range: [9, 34)
+
+function fib(n: i32) -> i32
+└─ Block: `{error}`
+   ├─ Let
+   │  ├─ name: `x`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [70, 71)
+   │  ├─ initializer
+   │  │  └─ Binary: `{error}`
+   │  │     ├─ operator: `+`
+   │  │     ├─ lhs
+   │  │     │  └─ Integer: `{error}`
+   │  │     │     ├─ value: `1`
+   │  │     │     └─ range: [74, 75)
+   │  │     ├─ rhs
+   │  │     │  └─ Error: `{error}`
+   │  │     │     └─ range: [74, 77)
+   │  │     └─ range: [74, 77)
+   │  └─ range: [66, 77)
+   ├─ Let
+   │  ├─ name: `y`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [86, 87)
+   │  ├─ initializer
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `2`
+   │  │     └─ range: [90, 91)
+   │  └─ range: [82, 92)
+   └─ range: [60, 94)

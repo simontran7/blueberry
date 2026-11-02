@@ -1,63 +1,159 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-expression: "HirBodyDumper::dump_file(&db, file, DumpTypes::Include)"
+expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/calls.bb
 ---
 function add(a: I64, b: I64) -> I64
-└─ Block 32..45: I64
-   └─ tail: Binary + 38..43: I64
-      ├─ Path a 38..39: I64
-      └─ Path b 42..43: I64
+└─ Block: `I64`
+   ├─ tail
+   │  └─ Binary: `I64`
+   │     ├─ operator: `+`
+   │     ├─ lhs
+   │     │  └─ Path: `I64`
+   │     │     ├─ name: `a`
+   │     │     └─ range: [38, 39)
+   │     ├─ rhs
+   │     │  └─ Path: `I64`
+   │     │     ├─ name: `b`
+   │     │     └─ range: [42, 43)
+   │     └─ range: [38, 43)
+   └─ range: [32, 45)
 
 function nothing()
-└─ Block 62..64: ()
+└─ Block: `()`
+   └─ range: [62, 64)
 
 function main()
-└─ Block 78..190: ()
-   ├─ Let sum: I64
-   │  └─ initializer: Call 94..103: I64
-   │     ├─ callee: Path add 94..97: (I64, I64) -> I64
-   │     ├─ argument: Integer 1 98..99: I64
-   │     └─ argument: Integer 2 101..102: I64
-   ├─ Let unit: ()
-   │  └─ initializer: Call 120..129: ()
-   │     └─ callee: Path nothing 120..127: () -> ()
-   ├─ Let function: (I64, I64) -> I64
-   │  └─ initializer: Path add 150..153: (I64, I64) -> I64
-   └─ Let again: I64
-      └─ initializer: Call 171..187: I64
-         ├─ callee: Path function 171..179: (I64, I64) -> I64
-         ├─ argument: Path sum 180..183: I64
-         └─ argument: Integer 3 185..186: I64
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `sum`
+   │  │  ├─ type: `I64`
+   │  │  └─ range: [88, 91)
+   │  ├─ initializer
+   │  │  └─ Call: `I64`
+   │  │     ├─ callee
+   │  │     │  └─ Path: `(I64, I64) -> I64`
+   │  │     │     ├─ name: `add`
+   │  │     │     └─ range: [94, 97)
+   │  │     ├─ argument
+   │  │     │  └─ Integer: `I64`
+   │  │     │     ├─ value: `1`
+   │  │     │     └─ range: [98, 99)
+   │  │     ├─ argument
+   │  │     │  └─ Integer: `I64`
+   │  │     │     ├─ value: `2`
+   │  │     │     └─ range: [101, 102)
+   │  │     └─ range: [94, 103)
+   │  └─ range: [84, 104)
+   ├─ Let
+   │  ├─ name: `unit`
+   │  │  ├─ type: `()`
+   │  │  └─ range: [113, 117)
+   │  ├─ initializer
+   │  │  └─ Call: `()`
+   │  │     ├─ callee
+   │  │     │  └─ Path: `() -> ()`
+   │  │     │     ├─ name: `nothing`
+   │  │     │     └─ range: [120, 127)
+   │  │     └─ range: [120, 129)
+   │  └─ range: [109, 130)
+   ├─ Let
+   │  ├─ name: `function`
+   │  │  ├─ type: `(I64, I64) -> I64`
+   │  │  └─ range: [139, 147)
+   │  ├─ initializer
+   │  │  └─ Path: `(I64, I64) -> I64`
+   │  │     ├─ name: `add`
+   │  │     └─ range: [150, 153)
+   │  └─ range: [135, 154)
+   ├─ Let
+   │  ├─ name: `again`
+   │  │  ├─ type: `I64`
+   │  │  └─ range: [163, 168)
+   │  ├─ initializer
+   │  │  └─ Call: `I64`
+   │  │     ├─ callee
+   │  │     │  └─ Path: `(I64, I64) -> I64`
+   │  │     │     ├─ name: `function`
+   │  │     │     └─ range: [171, 179)
+   │  │     ├─ argument
+   │  │     │  └─ Path: `I64`
+   │  │     │     ├─ name: `sum`
+   │  │     │     └─ range: [180, 183)
+   │  │     ├─ argument
+   │  │     │  └─ Integer: `I64`
+   │  │     │     ├─ value: `3`
+   │  │     │     └─ range: [185, 186)
+   │  │     └─ range: [171, 187)
+   │  └─ range: [159, 188)
+   └─ range: [78, 190)
 
 function diverging_callee() -> I32
-└─ Block 223..244: I32
-   └─ tail: Call 229..242: Bottom
-      ├─ callee: Return 230..238: Bottom
-      │  └─ Integer 1 237..238: I32
-      └─ argument: Integer 2 240..241: I32
+└─ Block: `I32`
+   ├─ tail
+   │  └─ Call: `Bottom`
+   │     ├─ callee
+   │     │  └─ Return: `Bottom`
+   │     │     ├─ Integer: `I32`
+   │     │     │  ├─ value: `1`
+   │     │     │  └─ range: [237, 238)
+   │     │     └─ range: [230, 238)
+   │     ├─ argument
+   │     │  └─ Integer: `I32`
+   │     │     ├─ value: `2`
+   │     │     └─ range: [240, 241)
+   │     └─ range: [229, 242)
+   └─ range: [223, 244)
 
 function unknown_callee()
-└─ Block 268..302: Bottom
-   ├─ Let f: {error}
-   │  └─ initializer: Loop Loop 282..289: Bottom
-   │     └─ Block 287..289: ()
-   └─ Expression ;
-      └─ Call 295..299: {error}
-         ├─ callee: Path f 295..296: {error}
-         └─ argument: Integer 1 297..298: I32
+└─ Block: `Bottom`
+   ├─ Let
+   │  ├─ name: `f`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [278, 279)
+   │  ├─ initializer
+   │  │  └─ Loop: `Bottom`
+   │  │     ├─ source: `loop`
+   │  │     ├─ body
+   │  │     │  └─ Block: `()`
+   │  │     │     └─ range: [287, 289)
+   │  │     └─ range: [282, 289)
+   │  └─ range: [274, 290)
+   ├─ Expression;
+   │  ├─ Call: `{error}`
+   │  │  ├─ callee
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `f`
+   │  │  │     └─ range: [295, 296)
+   │  │  ├─ argument
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `1`
+   │  │  │     └─ range: [297, 298)
+   │  │  └─ range: [295, 299)
+   │  └─ range: [295, 300)
+   └─ range: [268, 302)
 
 function not_a_function()
-└─ Block 326..357: ()
-   ├─ Let x: I32
-   │  └─ initializer: Integer 5 340..341: I32
-   └─ Expression ;
-      └─ Call 347..354: {error}
-         ├─ callee: Path x 347..348: I32
-         └─ argument: Boolean true 349..353: Bool
-
-diagnostics
-  E0282 278..279 'f': type annotations needed (consider giving `f` an explicit type)
-    295..296 'f': type must be known at this point
-  E0618 347..354 'x(true)': expected function, found `{integer}` (only functions can be called)
-    347..348 'x': `x` has type `{integer}`
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `x`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [336, 337)
+   │  ├─ initializer
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `5`
+   │  │     └─ range: [340, 341)
+   │  └─ range: [332, 342)
+   ├─ Expression;
+   │  ├─ Call: `{error}`
+   │  │  ├─ callee
+   │  │  │  └─ Path: `I32`
+   │  │  │     ├─ name: `x`
+   │  │  │     └─ range: [347, 348)
+   │  │  ├─ argument
+   │  │  │  └─ Boolean: `Bool`
+   │  │  │     ├─ value: `true`
+   │  │  │     └─ range: [349, 353)
+   │  │  └─ range: [347, 354)
+   │  └─ range: [347, 355)
+   └─ range: [326, 357)

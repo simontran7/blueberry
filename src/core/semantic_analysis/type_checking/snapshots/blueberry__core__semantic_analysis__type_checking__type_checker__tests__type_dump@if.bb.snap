@@ -1,46 +1,147 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-expression: "HirBodyDumper::dump_file_with_types(&db, file)"
+expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/if.bb
 ---
 function f(c: Bool) -> U32
-└─ Block 23..229: U32
-   ├─ Let a: U32
-   │  └─ initializer: If 37..58: U32
-   │     ├─ condition: Path c 40..41: Bool
-   │     ├─ then: Block 42..47: U32
-   │     │  └─ tail: Integer 1 44..45: U32
-   │     └─ else: Block 53..58: U32
-   │        └─ tail: Integer 2 55..56: U32
-   ├─ Let b: I64
-   │  ├─ type: I64
-   │  └─ initializer: If 77..98: I64
-   │     ├─ condition: Path c 80..81: Bool
-   │     ├─ then: Block 82..87: I64
-   │     │  └─ tail: Integer 1 84..85: I64
-   │     └─ else: Block 93..98: I64
-   │        └─ tail: Integer 2 95..96: I64
+└─ Block: `U32`
+   ├─ Let
+   │  ├─ name: `a`
+   │  │  ├─ type: `U32`
+   │  │  └─ range: [33, 34)
+   │  ├─ initializer
+   │  │  └─ If: `U32`
+   │  │     ├─ condition
+   │  │     │  └─ Path: `Bool`
+   │  │     │     ├─ name: `c`
+   │  │     │     └─ range: [40, 41)
+   │  │     ├─ then_branch
+   │  │     │  └─ Block: `U32`
+   │  │     │     ├─ tail
+   │  │     │     │  └─ Integer: `U32`
+   │  │     │     │     ├─ value: `1`
+   │  │     │     │     └─ range: [44, 45)
+   │  │     │     └─ range: [42, 47)
+   │  │     ├─ else_branch
+   │  │     │  └─ Block: `U32`
+   │  │     │     ├─ tail
+   │  │     │     │  └─ Integer: `U32`
+   │  │     │     │     ├─ value: `2`
+   │  │     │     │     └─ range: [55, 56)
+   │  │     │     └─ range: [53, 58)
+   │  │     └─ range: [37, 58)
+   │  └─ range: [29, 59)
+   ├─ Let
+   │  ├─ name: `b`
+   │  │  ├─ type: `I64`
+   │  │  └─ range: [68, 69)
+   │  ├─ annotation: `I64`
+   │  │  └─ range: [71, 74)
+   │  ├─ initializer
+   │  │  └─ If: `I64`
+   │  │     ├─ condition
+   │  │     │  └─ Path: `Bool`
+   │  │     │     ├─ name: `c`
+   │  │     │     └─ range: [80, 81)
+   │  │     ├─ then_branch
+   │  │     │  └─ Block: `I64`
+   │  │     │     ├─ tail
+   │  │     │     │  └─ Integer: `I64`
+   │  │     │     │     ├─ value: `1`
+   │  │     │     │     └─ range: [84, 85)
+   │  │     │     └─ range: [82, 87)
+   │  │     ├─ else_branch
+   │  │     │  └─ Block: `I64`
+   │  │     │     ├─ tail
+   │  │     │     │  └─ Integer: `I64`
+   │  │     │     │     ├─ value: `2`
+   │  │     │     │     └─ range: [95, 96)
+   │  │     │     └─ range: [93, 98)
+   │  │     └─ range: [77, 98)
+   │  └─ range: [64, 99)
    ├─ Expression
-   │  └─ If 104..140: ()
-   │     ├─ condition: Path c 107..108: Bool
-   │     └─ then: Block 109..140: ()
-   │        └─ Let unused: I32
-   │           └─ initializer: Integer 0 132..133: I32
-   ├─ Let chained: I32
-   │  └─ initializer: If 159..200: I32
-   │     ├─ condition: Path c 162..163: Bool
-   │     ├─ then: Block 164..169: I32
-   │     │  └─ tail: Integer 1 166..167: I32
-   │     └─ else: If 175..200: I32
-   │        ├─ condition: Unary not 178..183: Bool
-   │        │  └─ Path c 182..183: Bool
-   │        ├─ then: Block 184..189: I32
-   │        │  └─ tail: Integer 2 186..187: I32
-   │        └─ else: Block 195..200: I32
-   │           └─ tail: Integer 3 197..198: I32
-   └─ tail: If 206..227: U32
-      ├─ condition: Path c 209..210: Bool
-      ├─ then: Block 211..216: U32
-      │  └─ tail: Path a 213..214: U32
-      └─ else: Block 222..227: U32
-         └─ tail: Integer 0 224..225: U32
+   │  ├─ If: `()`
+   │  │  ├─ condition
+   │  │  │  └─ Path: `Bool`
+   │  │  │     ├─ name: `c`
+   │  │  │     └─ range: [107, 108)
+   │  │  ├─ then_branch
+   │  │  │  └─ Block: `()`
+   │  │  │     ├─ Let
+   │  │  │     │  ├─ name: `unused`
+   │  │  │     │  │  ├─ type: `I32`
+   │  │  │     │  │  └─ range: [123, 129)
+   │  │  │     │  ├─ initializer
+   │  │  │     │  │  └─ Integer: `I32`
+   │  │  │     │  │     ├─ value: `0`
+   │  │  │     │  │     └─ range: [132, 133)
+   │  │  │     │  └─ range: [119, 134)
+   │  │  │     └─ range: [109, 140)
+   │  │  └─ range: [104, 140)
+   │  └─ range: [104, 140)
+   ├─ Let
+   │  ├─ name: `chained`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [149, 156)
+   │  ├─ initializer
+   │  │  └─ If: `I32`
+   │  │     ├─ condition
+   │  │     │  └─ Path: `Bool`
+   │  │     │     ├─ name: `c`
+   │  │     │     └─ range: [162, 163)
+   │  │     ├─ then_branch
+   │  │     │  └─ Block: `I32`
+   │  │     │     ├─ tail
+   │  │     │     │  └─ Integer: `I32`
+   │  │     │     │     ├─ value: `1`
+   │  │     │     │     └─ range: [166, 167)
+   │  │     │     └─ range: [164, 169)
+   │  │     ├─ else_branch
+   │  │     │  └─ If: `I32`
+   │  │     │     ├─ condition
+   │  │     │     │  └─ Unary: `Bool`
+   │  │     │     │     ├─ operator: `not`
+   │  │     │     │     ├─ operand
+   │  │     │     │     │  └─ Path: `Bool`
+   │  │     │     │     │     ├─ name: `c`
+   │  │     │     │     │     └─ range: [182, 183)
+   │  │     │     │     └─ range: [178, 183)
+   │  │     │     ├─ then_branch
+   │  │     │     │  └─ Block: `I32`
+   │  │     │     │     ├─ tail
+   │  │     │     │     │  └─ Integer: `I32`
+   │  │     │     │     │     ├─ value: `2`
+   │  │     │     │     │     └─ range: [186, 187)
+   │  │     │     │     └─ range: [184, 189)
+   │  │     │     ├─ else_branch
+   │  │     │     │  └─ Block: `I32`
+   │  │     │     │     ├─ tail
+   │  │     │     │     │  └─ Integer: `I32`
+   │  │     │     │     │     ├─ value: `3`
+   │  │     │     │     │     └─ range: [197, 198)
+   │  │     │     │     └─ range: [195, 200)
+   │  │     │     └─ range: [175, 200)
+   │  │     └─ range: [159, 200)
+   │  └─ range: [145, 201)
+   ├─ tail
+   │  └─ If: `U32`
+   │     ├─ condition
+   │     │  └─ Path: `Bool`
+   │     │     ├─ name: `c`
+   │     │     └─ range: [209, 210)
+   │     ├─ then_branch
+   │     │  └─ Block: `U32`
+   │     │     ├─ tail
+   │     │     │  └─ Path: `U32`
+   │     │     │     ├─ name: `a`
+   │     │     │     └─ range: [213, 214)
+   │     │     └─ range: [211, 216)
+   │     ├─ else_branch
+   │     │  └─ Block: `U32`
+   │     │     ├─ tail
+   │     │     │  └─ Integer: `U32`
+   │     │     │     ├─ value: `0`
+   │     │     │     └─ range: [224, 225)
+   │     │     └─ range: [222, 227)
+   │     └─ range: [206, 227)
+   └─ range: [23, 229)

@@ -1,6 +1,6 @@
 ---
 source: src/core/mir_construction/mir_dumper.rs
-expression: "MirBodyDumper::dump_file(&db, file).unwrap()"
+expression: "MirDumper::new(&db, file).dump()"
 input_file: src/core/mir_construction/snapshot_inputs/tuples.bb
 ---
 function swap((I32, Bool)) -> (Bool, I32) {

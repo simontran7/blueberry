@@ -1,12 +1,12 @@
 pub(crate) mod cfg_builder;
-pub(crate) mod lowerer;
+pub(crate) mod hir_lowerer;
 pub(crate) mod mir;
 pub(crate) mod mir_dumper;
 pub(crate) mod ssa_variables;
 
 use std::sync::Arc;
 
-use crate::core::mir_construction::lowerer::MirLowerer;
+use crate::core::mir_construction::hir_lowerer::HirLowerer;
 use crate::core::mir_construction::mir::MirBody;
 use crate::core::semantic_analysis::name_resolution::definition_list::Definition;
 use crate::core::semantic_analysis::{body, signature};
@@ -22,7 +22,7 @@ pub(crate) fn mir_of<'db>(
         return None;
     }
     let body = body::hir_of(db, definition);
-    let lowerer = MirLowerer::new(db, body, semantics);
+    let lowerer = HirLowerer::new(db, body, semantics);
     Some(Arc::new(match definition {
         Definition::Function(_) => lowerer.lower_function(signature_type),
         Definition::Constant(_) => lowerer.lower_constant(signature_type),

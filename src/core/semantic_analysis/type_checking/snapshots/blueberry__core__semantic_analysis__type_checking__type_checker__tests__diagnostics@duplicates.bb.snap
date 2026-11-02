@@ -1,0 +1,10 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+expression: out
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/duplicates.bb
+---
+E0303 17: the name `a` is defined multiple times
+E0303 59: the name `K` is defined multiple times
+E0304 91: identifier `x` is bound more than once in this parameter list
+E0303 148: the name `inner` is defined multiple times
+E0303 402: the name `both` is defined multiple times

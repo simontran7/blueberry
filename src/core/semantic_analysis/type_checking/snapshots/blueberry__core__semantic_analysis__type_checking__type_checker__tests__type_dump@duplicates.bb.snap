@@ -1,69 +1,96 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-assertion_line: 1329
-expression: "HirBodyDumper::dump_file(&db, file, DumpTypes::Include)"
+expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/duplicates.bb
 ---
 function a()
-└─ Block 9..11: ()
+└─ Block: `()`
+   └─ range: [9, 11)
 
 function a() -> I32
-└─ Block 28..33: I32
-   └─ tail: Integer 1 30..31: I32
+└─ Block: `I32`
+   ├─ tail
+   │  └─ Integer: `I32`
+   │     ├─ value: `1`
+   │     └─ range: [30, 31)
+   └─ range: [28, 33)
 
 constant K: I32
-└─ Integer 1 50..51: I32
+└─ Integer: `I32`
+   ├─ value: `1`
+   └─ range: [50, 51)
 
 constant K: Bool
-└─ Boolean true 69..73: Bool
+└─ Boolean: `Bool`
+   ├─ value: `true`
+   └─ range: [69, 73)
 
 function p(x: I32, x: Bool)
-└─ Block 100..102: ()
+└─ Block: `()`
+   └─ range: [100, 102)
 
 function outer()
-└─ Block 117..160: ()
+└─ Block: `()`
    ├─ Definition
+   │  └─ range: [123, 138)
    ├─ Definition
-   └─ definitions
-      ├─ function inner()
-      │  └─ Block 136..138: ()
-      └─ function inner()
-         └─ Block 156..158: ()
+   │  └─ range: [143, 158)
+   ├─ definitions
+   │  ├─ function inner()
+   │  │  └─ Block: `()`
+   │  │     └─ range: [136, 138)
+   │  └─ function inner()
+   │     └─ Block: `()`
+   │        └─ range: [156, 158)
+   └─ range: [117, 160)
 
 function b()
-└─ Block 214..234: ()
+└─ Block: `()`
    ├─ Definition
-   └─ definitions
-      └─ function shared()
-         └─ Block 230..232: ()
+   │  └─ range: [216, 232)
+   ├─ definitions
+   │  └─ function shared()
+   │     └─ Block: `()`
+   │        └─ range: [230, 232)
+   └─ range: [214, 234)
 
 function c()
-└─ Block 244..264: ()
+└─ Block: `()`
    ├─ Definition
-   └─ definitions
-      └─ function shared()
-         └─ Block 260..262: ()
+   │  └─ range: [246, 262)
+   ├─ definitions
+   │  └─ function shared()
+   │     └─ Block: `()`
+   │        └─ range: [260, 262)
+   └─ range: [244, 264)
 
 function d()
-└─ Block 304..332: ()
-   ├─ Let y: I32
-   │  └─ initializer: Integer 1 314..315: I32
-   └─ Let y: Bool
-      └─ initializer: Boolean true 325..329: Bool
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `y`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [310, 311)
+   │  ├─ initializer
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `1`
+   │  │     └─ range: [314, 315)
+   │  └─ range: [306, 316)
+   ├─ Let
+   │  ├─ name: `y`
+   │  │  ├─ type: `Bool`
+   │  │  └─ range: [321, 322)
+   │  ├─ initializer
+   │  │  └─ Boolean: `Bool`
+   │  │     ├─ value: `true`
+   │  │     └─ range: [325, 329)
+   │  └─ range: [317, 330)
+   └─ range: [304, 332)
 
 function both()
-└─ Block 393..395: ()
+└─ Block: `()`
+   └─ range: [393, 395)
 
 constant both: I32
-└─ Integer 1 414..415: I32
-
-diagnostics
-  E0428 17..18 'a': the name `a` is defined multiple times (`a` redefined here)
-    5..6 'a': previous definition of `a` here
-  E0428 59..60 'K': the name `K` is defined multiple times (`K` redefined here)
-    41..42 'K': previous definition of `K` here
-  E0415 91..92 'x': identifier `x` is bound more than once in this parameter list (used as parameter more than once)
-  E0428 148..153 'inner': the name `inner` is defined multiple times (`inner` redefined here)
-    128..133 'inner': previous definition of `inner` here
-  E0428 402..406 'both': the name `both` is defined multiple times (`both` redefined here)
-    386..390 'both': previous definition of `both` here
+└─ Integer: `I32`
+   ├─ value: `1`
+   └─ range: [414, 415)

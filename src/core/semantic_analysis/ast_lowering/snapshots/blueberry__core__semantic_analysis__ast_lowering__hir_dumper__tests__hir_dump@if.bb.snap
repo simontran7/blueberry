@@ -1,0 +1,147 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/if.bb
+---
+function f()
+└─ Block: `Bottom`
+   ├─ Expression
+   │  ├─ If: `()`
+   │  │  ├─ condition
+   │  │  │  └─ Binary: `Bool`
+   │  │  │     ├─ operator: `<`
+   │  │  │     ├─ lhs
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `a`
+   │  │  │     │     └─ range: [18, 19)
+   │  │  │     ├─ rhs
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `b`
+   │  │  │     │     └─ range: [22, 23)
+   │  │  │     └─ range: [18, 23)
+   │  │  ├─ then_branch
+   │  │  │  └─ Block: `Bottom`
+   │  │  │     ├─ Expression;
+   │  │  │     │  ├─ Return: `Bottom`
+   │  │  │     │  │  ├─ Unary: `{error}`
+   │  │  │     │  │  │  ├─ operator: `-`
+   │  │  │     │  │  │  ├─ operand
+   │  │  │     │  │  │  │  └─ Path: `{error}`
+   │  │  │     │  │  │  │     ├─ name: `a`
+   │  │  │     │  │  │  │     └─ range: [42, 43)
+   │  │  │     │  │  │  └─ range: [41, 43)
+   │  │  │     │  │  └─ range: [34, 43)
+   │  │  │     │  └─ range: [34, 44)
+   │  │  │     └─ range: [24, 50)
+   │  │  ├─ else_branch
+   │  │  │  └─ If: `()`
+   │  │  │     ├─ condition
+   │  │  │     │  └─ Binary: `Bool`
+   │  │  │     │     ├─ operator: `==`
+   │  │  │     │     ├─ lhs
+   │  │  │     │     │  └─ Path: `{error}`
+   │  │  │     │     │     ├─ name: `a`
+   │  │  │     │     │     └─ range: [59, 60)
+   │  │  │     │     ├─ rhs
+   │  │  │     │     │  └─ Path: `{error}`
+   │  │  │     │     │     ├─ name: `b`
+   │  │  │     │     │     └─ range: [64, 65)
+   │  │  │     │     └─ range: [59, 65)
+   │  │  │     ├─ then_branch
+   │  │  │     │  └─ Block: `Bottom`
+   │  │  │     │     ├─ Expression;
+   │  │  │     │     │  ├─ Return: `Bottom`
+   │  │  │     │     │  │  ├─ Integer: `I32`
+   │  │  │     │     │  │  │  ├─ value: `0`
+   │  │  │     │     │  │  │  └─ range: [83, 84)
+   │  │  │     │     │  │  └─ range: [76, 84)
+   │  │  │     │     │  └─ range: [76, 85)
+   │  │  │     │     └─ range: [66, 91)
+   │  │  │     ├─ else_branch
+   │  │  │     │  └─ Block: `Bottom`
+   │  │  │     │     ├─ Expression;
+   │  │  │     │     │  ├─ Return: `Bottom`
+   │  │  │     │     │  │  ├─ Path: `{error}`
+   │  │  │     │     │  │  │  ├─ name: `b`
+   │  │  │     │     │  │  │  └─ range: [114, 115)
+   │  │  │     │     │  │  └─ range: [107, 115)
+   │  │  │     │     │  └─ range: [107, 116)
+   │  │  │     │     └─ range: [97, 122)
+   │  │  │     └─ range: [56, 122)
+   │  │  └─ range: [15, 122)
+   │  └─ range: [15, 122)
+   ├─ Let
+   │  ├─ name: `x`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [131, 132)
+   │  ├─ annotation: `I32`
+   │  │  └─ range: [134, 137)
+   │  ├─ initializer
+   │  │  └─ If: `I32`
+   │  │     ├─ condition
+   │  │     │  └─ Binary: `Bool`
+   │  │     │     ├─ operator: `>`
+   │  │     │     ├─ lhs
+   │  │     │     │  └─ Path: `{error}`
+   │  │     │     │     ├─ name: `a`
+   │  │     │     │     └─ range: [143, 144)
+   │  │     │     ├─ rhs
+   │  │     │     │  └─ Path: `{error}`
+   │  │     │     │     ├─ name: `b`
+   │  │     │     │     └─ range: [147, 148)
+   │  │     │     └─ range: [143, 148)
+   │  │     ├─ then_branch
+   │  │     │  └─ Block: `I32`
+   │  │     │     ├─ tail
+   │  │     │     │  └─ Path: `{error}`
+   │  │     │     │     ├─ name: `a`
+   │  │     │     │     └─ range: [151, 152)
+   │  │     │     └─ range: [149, 154)
+   │  │     ├─ else_branch
+   │  │     │  └─ Block: `I32`
+   │  │     │     ├─ tail
+   │  │     │     │  └─ Path: `{error}`
+   │  │     │     │     ├─ name: `b`
+   │  │     │     │     └─ range: [162, 163)
+   │  │     │     └─ range: [160, 165)
+   │  │     └─ range: [140, 165)
+   │  └─ range: [127, 166)
+   └─ range: [9, 168)
+
+function g()
+└─ Block: `()`
+   ├─ Expression
+   │  ├─ If: `()`
+   │  │  ├─ condition
+   │  │  │  └─ Binary: `Bool`
+   │  │  │     ├─ operator: `<`
+   │  │  │     ├─ lhs
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `x`
+   │  │  │     │     └─ range: [188, 189)
+   │  │  │     ├─ rhs
+   │  │  │     │  └─ Integer: `{error}`
+   │  │  │     │     ├─ value: `0`
+   │  │  │     │     └─ range: [192, 193)
+   │  │  │     └─ range: [188, 193)
+   │  │  ├─ then_branch
+   │  │  │  └─ Block: `Bottom`
+   │  │  │     ├─ Expression;
+   │  │  │     │  ├─ Return: `Bottom`
+   │  │  │     │  │  ├─ Unary: `{error}`
+   │  │  │     │  │  │  ├─ operator: `-`
+   │  │  │     │  │  │  ├─ operand
+   │  │  │     │  │  │  │  └─ Path: `{error}`
+   │  │  │     │  │  │  │     ├─ name: `x`
+   │  │  │     │  │  │  │     └─ range: [212, 213)
+   │  │  │     │  │  │  └─ range: [211, 213)
+   │  │  │     │  │  └─ range: [204, 213)
+   │  │  │     │  └─ range: [204, 214)
+   │  │  │     └─ range: [194, 220)
+   │  │  └─ range: [185, 220)
+   │  └─ range: [185, 220)
+   ├─ tail
+   │  └─ Path: `{error}`
+   │     ├─ name: `x`
+   │     └─ range: [225, 226)
+   └─ range: [179, 228)

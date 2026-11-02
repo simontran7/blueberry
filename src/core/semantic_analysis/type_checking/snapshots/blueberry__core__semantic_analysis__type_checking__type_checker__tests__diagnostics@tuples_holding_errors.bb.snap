@@ -1,0 +1,11 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+expression: out
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/tuples_holding_errors.bb
+---
+E0305 33: cannot find `foo` in this scope
+E0406 43: expected function, found `({integer}, {error})`
+E0305 83: cannot find `foo` in this scope
+E0405 103: no field `5` on type `({integer}, {error})`
+E0305 141: cannot find `foo` in this scope
+E0409 159: cannot add `{integer}` to `({integer}, {error})`

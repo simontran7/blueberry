@@ -1,0 +1,34 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/break.bb
+---
+function f()
+└─ Block: `()`
+   ├─ tail
+   │  └─ Loop: `{error}`
+   │     ├─ source: `loop`
+   │     ├─ body
+   │     │  └─ Block: `Bottom`
+   │     │     ├─ Expression;
+   │     │     │  ├─ Break: `Bottom`
+   │     │     │  │  └─ range: [30, 35)
+   │     │     │  └─ range: [30, 36)
+   │     │     ├─ Expression;
+   │     │     │  ├─ Break: `Bottom`
+   │     │     │  │  ├─ Binary: `I32`
+   │     │     │  │  │  ├─ operator: `+`
+   │     │     │  │  │  ├─ lhs
+   │     │     │  │  │  │  └─ Integer: `I32`
+   │     │     │  │  │  │     ├─ value: `1`
+   │     │     │  │  │  │     └─ range: [51, 52)
+   │     │     │  │  │  ├─ rhs
+   │     │     │  │  │  │  └─ Integer: `I32`
+   │     │     │  │  │  │     ├─ value: `2`
+   │     │     │  │  │  │     └─ range: [55, 56)
+   │     │     │  │  │  └─ range: [51, 56)
+   │     │     │  │  └─ range: [45, 56)
+   │     │     │  └─ range: [45, 57)
+   │     │     └─ range: [20, 63)
+   │     └─ range: [15, 63)
+   └─ range: [9, 65)

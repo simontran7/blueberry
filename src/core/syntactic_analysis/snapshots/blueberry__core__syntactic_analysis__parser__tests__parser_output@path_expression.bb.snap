@@ -294,6 +294,6 @@ File
 Text Range: [0, 98)
 
 --- diagnostics ---
-E0101 AbsoluteTextRange { start: TextOffset(73), end: TextOffset(74) } "expected `identifier`, found `;`"
-E0101 AbsoluteTextRange { start: TextOffset(85), end: TextOffset(86) } "expected `identifier`, found `;`"
-E0101 AbsoluteTextRange { start: TextOffset(91), end: TextOffset(93) } "expected `statement`, found `::`"
+E0201 AbsoluteTextRange { start: TextOffset(73), end: TextOffset(74) } "expected `identifier`, found `;`"
+E0201 AbsoluteTextRange { start: TextOffset(85), end: TextOffset(86) } "expected `identifier`, found `;`"
+E0201 AbsoluteTextRange { start: TextOffset(91), end: TextOffset(93) } "expected `statement`, found `::`"

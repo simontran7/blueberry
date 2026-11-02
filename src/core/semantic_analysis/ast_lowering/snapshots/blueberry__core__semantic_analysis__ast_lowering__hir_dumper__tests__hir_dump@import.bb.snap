@@ -1,0 +1,12 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/import.bb
+---
+function main()
+└─ Block: `()`
+   └─ range: [41, 43)
+
+function g()
+└─ Block: `()`
+   └─ range: [153, 155)

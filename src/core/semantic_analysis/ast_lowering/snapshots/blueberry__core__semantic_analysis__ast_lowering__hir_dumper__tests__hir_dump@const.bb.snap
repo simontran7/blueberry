@@ -1,0 +1,29 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/const.bb
+---
+constant THRESHOLD: I32
+└─ Integer: `I32`
+   ├─ value: `10`
+   └─ range: [23, 25)
+
+constant ENABLED: Bool
+└─ Boolean: `Bool`
+   ├─ value: `true`
+   └─ range: [49, 53)
+
+function f()
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `x`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [75, 76)
+   │  ├─ annotation: `I32`
+   │  │  └─ range: [78, 81)
+   │  ├─ initializer
+   │  │  └─ Path: `I32`
+   │  │     ├─ name: `THRESHOLD`
+   │  │     └─ range: [84, 93)
+   │  └─ range: [71, 94)
+   └─ range: [65, 96)

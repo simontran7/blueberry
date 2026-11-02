@@ -1,4 +1,3 @@
-use crate::core::common::symbol::Symbol;
 use crate::core::semantic_analysis::ast_lowering::nodes;
 
 #[derive(Debug, PartialEq, Eq, salsa::SalsaValue)]
@@ -13,16 +12,5 @@ impl<'db> ImportList<'db> {
 
     pub(crate) fn paths(&self) -> &[nodes::Path<'db>] {
         &self.paths
-    }
-
-    pub(crate) fn matching(
-        &self,
-        db: &'db dyn crate::Db,
-        name: Symbol<'db>,
-    ) -> impl Iterator<Item = nodes::Path<'db>> {
-        self.paths
-            .iter()
-            .copied()
-            .filter(move |path| path.segments(db).last() == Some(&name))
     }
 }

@@ -12,4 +12,4 @@ Index    Kind            Text Range
 #3       `end of file`   [3, 3)         
 
 --- diagnostics ---
-E0102 AbsoluteTextRange { start: TextOffset(1), end: TextOffset(2) } "unknown start of token: `\0`"
+E0101 AbsoluteTextRange { start: TextOffset(1), end: TextOffset(2) } "unknown start of token: `\0`"

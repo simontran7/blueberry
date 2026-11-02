@@ -1,0 +1,224 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/tuple.bb
+---
+function f(pair: (I32, Bool), single: (I32,), nested: ((I32, I32), ()), grouped: I32) -> (I32, Bool)
+└─ Block: `(I32, Bool)`
+   ├─ Let
+   │  ├─ name: `empty`
+   │  │  ├─ type: `()`
+   │  │  └─ range: [109, 114)
+   │  ├─ initializer
+   │  │  └─ Tuple: `()`
+   │  │     └─ range: [117, 119)
+   │  └─ range: [105, 120)
+   ├─ Let
+   │  ├─ name: `grouped`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [129, 136)
+   │  ├─ initializer
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `1`
+   │  │     └─ range: [140, 141)
+   │  └─ range: [125, 143)
+   ├─ Let
+   │  ├─ name: `one`
+   │  │  ├─ type: `(I32,)`
+   │  │  └─ range: [152, 155)
+   │  ├─ initializer
+   │  │  └─ Tuple: `(I32,)`
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [159, 160)
+   │  │     └─ range: [158, 162)
+   │  └─ range: [148, 163)
+   ├─ Let
+   │  ├─ name: `two`
+   │  │  ├─ type: `(I32, Bool)`
+   │  │  └─ range: [172, 175)
+   │  ├─ initializer
+   │  │  └─ Tuple: `(I32, Bool)`
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [179, 180)
+   │  │     ├─ Boolean: `Bool`
+   │  │     │  ├─ value: `true`
+   │  │     │  └─ range: [182, 186)
+   │  │     └─ range: [178, 187)
+   │  └─ range: [168, 188)
+   ├─ Let
+   │  ├─ name: `trailing`
+   │  │  ├─ type: `(I32, Bool)`
+   │  │  └─ range: [197, 205)
+   │  ├─ initializer
+   │  │  └─ Tuple: `(I32, Bool)`
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [209, 210)
+   │  │     ├─ Boolean: `Bool`
+   │  │     │  ├─ value: `true`
+   │  │     │  └─ range: [212, 216)
+   │  │     └─ range: [208, 218)
+   │  └─ range: [193, 219)
+   ├─ Let
+   │  ├─ name: `first`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [228, 233)
+   │  ├─ initializer
+   │  │  └─ Field: `I32`
+   │  │     ├─ name: `0`
+   │  │     ├─ receiver
+   │  │     │  └─ Path: `(I32, Bool)`
+   │  │     │     ├─ name: `pair`
+   │  │     │     └─ range: [236, 240)
+   │  │     └─ range: [236, 242)
+   │  └─ range: [224, 243)
+   ├─ Let
+   │  ├─ name: `deep`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [252, 256)
+   │  ├─ initializer
+   │  │  └─ Field: `I32`
+   │  │     ├─ name: `1`
+   │  │     ├─ receiver
+   │  │     │  └─ Field: `(I32, I32)`
+   │  │     │     ├─ name: `0`
+   │  │     │     ├─ receiver
+   │  │     │     │  └─ Path: `((I32, I32), ())`
+   │  │     │     │     ├─ name: `nested`
+   │  │     │     │     └─ range: [259, 265)
+   │  │     │     └─ range: [259, 267)
+   │  │     └─ range: [259, 269)
+   │  └─ range: [248, 270)
+   ├─ Let
+   │  ├─ name: `negated`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [279, 286)
+   │  ├─ initializer
+   │  │  └─ Unary: `I32`
+   │  │     ├─ operator: `-`
+   │  │     ├─ operand
+   │  │     │  └─ Field: `I32`
+   │  │     │     ├─ name: `0`
+   │  │     │     ├─ receiver
+   │  │     │     │  └─ Path: `(I32, Bool)`
+   │  │     │     │     ├─ name: `pair`
+   │  │     │     │     └─ range: [290, 294)
+   │  │     │     └─ range: [290, 296)
+   │  │     └─ range: [289, 296)
+   │  └─ range: [275, 297)
+   ├─ Let
+   │  ├─ name: `called`
+   │  │  ├─ type: `Bool`
+   │  │  └─ range: [306, 312)
+   │  ├─ initializer
+   │  │  └─ Field: `Bool`
+   │  │     ├─ name: `1`
+   │  │     ├─ receiver
+   │  │     │  └─ Call: `(I32, Bool)`
+   │  │     │     ├─ callee
+   │  │     │     │  └─ Path: `((I32, Bool), (I32,), ((I32, I32), ()), I32) -> (I32, Bool)`
+   │  │     │     │     ├─ name: `f`
+   │  │     │     │     └─ range: [315, 316)
+   │  │     │     ├─ argument
+   │  │     │     │  └─ Path: `(I32, Bool)`
+   │  │     │     │     ├─ name: `pair`
+   │  │     │     │     └─ range: [317, 321)
+   │  │     │     ├─ argument
+   │  │     │     │  └─ Path: `(I32,)`
+   │  │     │     │     ├─ name: `single`
+   │  │     │     │     └─ range: [323, 329)
+   │  │     │     ├─ argument
+   │  │     │     │  └─ Path: `((I32, I32), ())`
+   │  │     │     │     ├─ name: `nested`
+   │  │     │     │     └─ range: [331, 337)
+   │  │     │     ├─ argument
+   │  │     │     │  └─ Path: `I32`
+   │  │     │     │     ├─ name: `grouped`
+   │  │     │     │     └─ range: [339, 346)
+   │  │     │     └─ range: [315, 347)
+   │  │     └─ range: [315, 349)
+   │  └─ range: [302, 350)
+   ├─ Let
+   │  ├─ name: `point`
+   │  │  ├─ type: `(I32, I32)`
+   │  │  ├─ mutable: true
+   │  │  └─ range: [363, 368)
+   │  ├─ initializer
+   │  │  └─ Tuple: `(I32, I32)`
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [372, 373)
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `2`
+   │  │     │  └─ range: [375, 376)
+   │  │     └─ range: [371, 377)
+   │  └─ range: [355, 378)
+   ├─ Expression;
+   │  ├─ Assignment: `()`
+   │  │  ├─ target
+   │  │  │  └─ Field: `I32`
+   │  │  │     ├─ name: `0`
+   │  │  │     ├─ receiver
+   │  │  │     │  └─ Path: `(I32, I32)`
+   │  │  │     │     ├─ name: `point`
+   │  │  │     │     └─ range: [383, 388)
+   │  │  │     └─ range: [383, 390)
+   │  │  ├─ value
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `3`
+   │  │  │     └─ range: [393, 394)
+   │  │  └─ range: [383, 394)
+   │  └─ range: [383, 395)
+   ├─ Expression;
+   │  ├─ Assignment: `()`
+   │  │  ├─ target
+   │  │  │  └─ Field: `I32`
+   │  │  │     ├─ name: `1`
+   │  │  │     ├─ receiver
+   │  │  │     │  └─ Field: `(I32, I32)`
+   │  │  │     │     ├─ name: `0`
+   │  │  │     │     ├─ receiver
+   │  │  │     │     │  └─ Path: `((I32, I32), ())`
+   │  │  │     │     │     ├─ name: `nested`
+   │  │  │     │     │     └─ range: [400, 406)
+   │  │  │     │     └─ range: [400, 408)
+   │  │  │     └─ range: [400, 410)
+   │  │  ├─ value
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `4`
+   │  │  │     └─ range: [413, 414)
+   │  │  └─ range: [400, 414)
+   │  └─ range: [400, 415)
+   ├─ Let
+   │  ├─ name: `missing`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [424, 431)
+   │  ├─ initializer
+   │  │  └─ Field: `{error}`
+   │  │     ├─ receiver
+   │  │     │  └─ Path: `(I32, Bool)`
+   │  │     │     ├─ name: `pair`
+   │  │     │     └─ range: [434, 438)
+   │  │     └─ range: [434, 439)
+   │  └─ range: [420, 440)
+   ├─ Let
+   │  ├─ name: `unclosed`
+   │  │  ├─ type: `(I32, I32)`
+   │  │  └─ range: [449, 457)
+   │  ├─ initializer
+   │  │  └─ Tuple: `(I32, I32)`
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [461, 462)
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `2`
+   │  │     │  └─ range: [464, 465)
+   │  │     └─ range: [460, 465)
+   │  └─ range: [445, 466)
+   ├─ tail
+   │  └─ Path: `(I32, Bool)`
+   │     ├─ name: `two`
+   │     └─ range: [471, 474)
+   └─ range: [99, 476)

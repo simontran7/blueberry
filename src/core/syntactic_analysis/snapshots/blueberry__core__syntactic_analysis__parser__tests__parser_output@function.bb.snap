@@ -198,7 +198,7 @@ File
 Text Range: [0, 96)
 
 --- diagnostics ---
-E0101 AbsoluteTextRange { start: TextOffset(50), end: TextOffset(51) } "expected `parameter list`, found `{`"
-E0101 AbsoluteTextRange { start: TextOffset(68), end: TextOffset(72) } "expected `function body`, found `func`"
-E0101 AbsoluteTextRange { start: TextOffset(81), end: TextOffset(85) } "expected `parameter list`, found `func`"
-E0101 AbsoluteTextRange { start: TextOffset(81), end: TextOffset(85) } "expected `function body`, found `func`"
+E0201 AbsoluteTextRange { start: TextOffset(50), end: TextOffset(51) } "expected `parameter list`, found `{`"
+E0201 AbsoluteTextRange { start: TextOffset(68), end: TextOffset(72) } "expected `function body`, found `func`"
+E0201 AbsoluteTextRange { start: TextOffset(81), end: TextOffset(85) } "expected `parameter list`, found `func`"
+E0201 AbsoluteTextRange { start: TextOffset(81), end: TextOffset(85) } "expected `function body`, found `func`"

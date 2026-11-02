@@ -1,72 +1,162 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-assertion_line: 1336
-expression: "HirBodyDumper::dump_file_with_types(&db, file)"
+expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/small_integers.bb
 ---
 function fits()
-└─ Block 12..130: ()
-   ├─ Let a: I8
-   │  ├─ type: I8
-   │  └─ initializer: Unary - 30..34: I8
-   │     └─ Integer 128 31..34: I8
-   ├─ Let b: I8
-   │  ├─ type: I8
-   │  └─ initializer: Integer 127 52..55: I8
-   ├─ Let c: U8
-   │  ├─ type: U8
-   │  └─ initializer: Integer 255 73..76: U8
-   ├─ Let d: I16
-   │  ├─ type: I16
-   │  └─ initializer: Unary - 95..102: I16
-   │     └─ Integer 32768 96..102: I16
-   └─ Let e: U16
-      ├─ type: U16
-      └─ initializer: Integer 65535 121..127: U16
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `a`
+   │  │  ├─ type: `I8`
+   │  │  └─ range: [22, 23)
+   │  ├─ annotation: `I8`
+   │  │  └─ range: [25, 27)
+   │  ├─ initializer
+   │  │  └─ Unary: `I8`
+   │  │     ├─ operator: `-`
+   │  │     ├─ operand
+   │  │     │  └─ Integer: `I8`
+   │  │     │     ├─ value: `128`
+   │  │     │     └─ range: [31, 34)
+   │  │     └─ range: [30, 34)
+   │  └─ range: [18, 35)
+   ├─ Let
+   │  ├─ name: `b`
+   │  │  ├─ type: `I8`
+   │  │  └─ range: [44, 45)
+   │  ├─ annotation: `I8`
+   │  │  └─ range: [47, 49)
+   │  ├─ initializer
+   │  │  └─ Integer: `I8`
+   │  │     ├─ value: `127`
+   │  │     └─ range: [52, 55)
+   │  └─ range: [40, 56)
+   ├─ Let
+   │  ├─ name: `c`
+   │  │  ├─ type: `U8`
+   │  │  └─ range: [65, 66)
+   │  ├─ annotation: `U8`
+   │  │  └─ range: [68, 70)
+   │  ├─ initializer
+   │  │  └─ Integer: `U8`
+   │  │     ├─ value: `255`
+   │  │     └─ range: [73, 76)
+   │  └─ range: [61, 77)
+   ├─ Let
+   │  ├─ name: `d`
+   │  │  ├─ type: `I16`
+   │  │  └─ range: [86, 87)
+   │  ├─ annotation: `I16`
+   │  │  └─ range: [89, 92)
+   │  ├─ initializer
+   │  │  └─ Unary: `I16`
+   │  │     ├─ operator: `-`
+   │  │     ├─ operand
+   │  │     │  └─ Integer: `I16`
+   │  │     │     ├─ value: `32768`
+   │  │     │     └─ range: [96, 102)
+   │  │     └─ range: [95, 102)
+   │  └─ range: [82, 103)
+   ├─ Let
+   │  ├─ name: `e`
+   │  │  ├─ type: `U16`
+   │  │  └─ range: [112, 113)
+   │  ├─ annotation: `U16`
+   │  │  └─ range: [115, 118)
+   │  ├─ initializer
+   │  │  └─ Integer: `U16`
+   │  │     ├─ value: `65535`
+   │  │     └─ range: [121, 127)
+   │  └─ range: [108, 128)
+   └─ range: [12, 130)
 
 function out_of_range()
-└─ Block 152..364: ()
-   ├─ Let a: I8
-   │  ├─ type: I8
-   │  └─ initializer: Unary - 170..174: I8
-   │     └─ Integer 129 171..174: I8
-   ├─ Let b: I8
-   │  ├─ type: I8
-   │  └─ initializer: Integer 200 212..215: I8
-   ├─ Let c: U8
-   │  ├─ type: U8
-   │  └─ initializer: Integer 300 253..256: U8
-   ├─ Let d: I16
-   │  ├─ type: I16
-   │  └─ initializer: Integer 40000 296..302: I16
-   └─ Let e: U16
-      ├─ type: U16
-      └─ initializer: Integer 70000 338..344: U16
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `a`
+   │  │  ├─ type: `I8`
+   │  │  └─ range: [162, 163)
+   │  ├─ annotation: `I8`
+   │  │  └─ range: [165, 167)
+   │  ├─ initializer
+   │  │  └─ Unary: `I8`
+   │  │     ├─ operator: `-`
+   │  │     ├─ operand
+   │  │     │  └─ Integer: `I8`
+   │  │     │     ├─ value: `129`
+   │  │     │     └─ range: [171, 174)
+   │  │     └─ range: [170, 174)
+   │  └─ range: [158, 175)
+   ├─ Let
+   │  ├─ name: `b`
+   │  │  ├─ type: `I8`
+   │  │  └─ range: [204, 205)
+   │  ├─ annotation: `I8`
+   │  │  └─ range: [207, 209)
+   │  ├─ initializer
+   │  │  └─ Integer: `I8`
+   │  │     ├─ value: `200`
+   │  │     └─ range: [212, 215)
+   │  └─ range: [200, 216)
+   ├─ Let
+   │  ├─ name: `c`
+   │  │  ├─ type: `U8`
+   │  │  └─ range: [245, 246)
+   │  ├─ annotation: `U8`
+   │  │  └─ range: [248, 250)
+   │  ├─ initializer
+   │  │  └─ Integer: `U8`
+   │  │     ├─ value: `300`
+   │  │     └─ range: [253, 256)
+   │  └─ range: [241, 257)
+   ├─ Let
+   │  ├─ name: `d`
+   │  │  ├─ type: `I16`
+   │  │  └─ range: [287, 288)
+   │  ├─ annotation: `I16`
+   │  │  └─ range: [290, 293)
+   │  ├─ initializer
+   │  │  └─ Integer: `I16`
+   │  │     ├─ value: `40000`
+   │  │     └─ range: [296, 302)
+   │  └─ range: [283, 303)
+   ├─ Let
+   │  ├─ name: `e`
+   │  │  ├─ type: `U16`
+   │  │  └─ range: [329, 330)
+   │  ├─ annotation: `U16`
+   │  │  └─ range: [332, 335)
+   │  ├─ initializer
+   │  │  └─ Integer: `U16`
+   │  │     ├─ value: `70000`
+   │  │     └─ range: [338, 344)
+   │  └─ range: [325, 345)
+   └─ range: [152, 364)
 
 function negating_unsigned()
-└─ Block 391..429: ()
-   ├─ Let x: U8
-   │  ├─ type: U8
-   │  └─ initializer: Integer 1 409..410: U8
-   └─ Let y: {error}
-      └─ initializer: Unary - 424..426: {error}
-         └─ Path x 425..426: U8
-
-diagnostics
-  E0103 170..174 '-129': literal out of range for `I8`
-    note: the literal `-129` does not fit into the type `I8` whose range is `-128..=127`
-    help: consider using the type `I16` instead
-  E0103 212..215 '200': literal out of range for `I8`
-    note: the literal `200` does not fit into the type `I8` whose range is `-128..=127`
-    help: consider using the type `U8` instead
-  E0103 253..256 '300': literal out of range for `U8`
-    note: the literal `300` does not fit into the type `U8` whose range is `0..=255`
-    help: consider using the type `U16` instead
-  E0103 296..302 '40_000': literal out of range for `I16`
-    note: the literal `40_000` does not fit into the type `I16` whose range is `-32768..=32767`
-    help: consider using the type `U16` instead
-  E0103 338..344 '70_000': literal out of range for `U16`
-    note: the literal `70_000` does not fit into the type `U16` whose range is `0..=65535`
-    help: consider using the type `U32` instead
-  E0600 424..426 '-x': cannot apply unary operator `-` to type `U8` (cannot apply unary operator `-`)
-    note: unsigned values cannot be negated
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `x`
+   │  │  ├─ type: `U8`
+   │  │  └─ range: [401, 402)
+   │  ├─ annotation: `U8`
+   │  │  └─ range: [404, 406)
+   │  ├─ initializer
+   │  │  └─ Integer: `U8`
+   │  │     ├─ value: `1`
+   │  │     └─ range: [409, 410)
+   │  └─ range: [397, 411)
+   ├─ Let
+   │  ├─ name: `y`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [420, 421)
+   │  ├─ initializer
+   │  │  └─ Unary: `{error}`
+   │  │     ├─ operator: `-`
+   │  │     ├─ operand
+   │  │     │  └─ Path: `U8`
+   │  │     │     ├─ name: `x`
+   │  │     │     └─ range: [425, 426)
+   │  │     └─ range: [424, 426)
+   │  └─ range: [416, 427)
+   └─ range: [391, 429)

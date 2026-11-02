@@ -1,6 +1,6 @@
 use std::str::Chars;
 
-use crate::core::common::diagnostic::{Diagnostic, DiagnosticLabel};
+use crate::core::common::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticLabel};
 use crate::core::common::text_range::{AbsoluteTextRange, TextOffset};
 use crate::core::lexical_analysis::token_stream::{TokenKind, TokenStream};
 
@@ -131,7 +131,7 @@ impl<'src> Tokenizer<'src> {
                 let range =
                     AbsoluteTextRange::new(TextOffset::new(start), TextOffset::new(self.offset()));
                 self.diagnostics.push(Diagnostic::new(
-                    "E0102",
+                    DiagnosticCode::E0101,
                     &format!("unknown start of token: `{current}`"),
                     range,
                     vec![DiagnosticLabel::primary(range, "unrecognized character")],

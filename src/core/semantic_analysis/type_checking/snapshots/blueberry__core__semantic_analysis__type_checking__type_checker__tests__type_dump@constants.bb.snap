@@ -1,19 +1,28 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-expression: "HirBodyDumper::dump_file_with_types(&db, file)"
+expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/constants.bb
 ---
 constant SMALL: U32
-└─ Integer 5 19..20: U32
+└─ Integer: `U32`
+   ├─ value: `5`
+   └─ range: [19, 20)
 
 constant BIG: I64
-└─ Integer 5 39..40: I64
+└─ Integer: `I64`
+   ├─ value: `5`
+   └─ range: [39, 40)
 
 constant READY: Bool
-└─ Boolean true 62..66: Bool
+└─ Boolean: `Bool`
+   ├─ value: `true`
+   └─ range: [62, 66)
 
 constant ALIAS: U32
-└─ Path SMALL 87..92: U32
+└─ Path: `U32`
+   ├─ name: `SMALL`
+   └─ range: [87, 92)
 
 constant NOTHING: ()
-└─ Tuple 114..116: ()
+└─ Tuple: `()`
+   └─ range: [114, 116)

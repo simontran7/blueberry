@@ -1,0 +1,20 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+expression: out
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/tuples.bb
+---
+E0401 522: mismatched types
+E0401 528: mismatched types
+E0401 556: mismatched types
+E0405 584: no field `2` on type `(I32, Bool)`
+E0405 604: no field `01` on type `(I32, Bool)`
+E0405 625: no field `name` on type `(I32, Bool)`
+E0404 645: `I32` is a primitive type and therefore doesn't have fields
+E0404 662: `{integer}` is a primitive type and therefore doesn't have fields
+E0405 682: no field `0` on type `((I32, Bool)) -> (Bool, I32)`
+E0306 702: cannot find type `Foo` in this scope
+E0306 729: cannot find type `shapes::Point` in this scope
+E0412 763: invalid left-hand side of assignment
+E0401 778: mismatched types
+E0401 831: mismatched types
+E0401 869: mismatched types

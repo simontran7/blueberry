@@ -22,7 +22,7 @@ flowchart TD
         top_level_definitions_of
         block_definitions_of
         imports_of
-        module_file_of
+        module_of
     end
 
     subgraph definition [Per definition: a function or a constant]
@@ -42,14 +42,14 @@ flowchart TD
     cst_of --> block_definitions_of
     cst_of --> imports_of
 
-    ModuleMap --> module_file_of
-    imports_of --> module_file_of
+    ModuleMap --> module_of
+    imports_of --> module_of
 
     cst_of --> signature_hir_and_ranges_of --> signature_hir_of --> signature_type_of
     cst_of --> body_hir_and_ranges_of --> body_hir_of --> scopes_of
 
     body_hir_of & scopes_of & signature_type_of -.-> body_semantics_of
-    top_level_definitions_of & block_definitions_of & module_file_of -.-> body_semantics_of
+    top_level_definitions_of & block_definitions_of & module_of -.-> body_semantics_of
 
     body_hir_of & signature_type_of & body_semantics_of --> mir_of
 ```

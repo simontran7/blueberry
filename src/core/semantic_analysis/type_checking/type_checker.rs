@@ -1312,12 +1312,14 @@ impl<'db> CoercionFunnel<'db> {
 
 #[cfg(test)]
 mod tests {
+    use std::fmt::Write;
     use std::fs;
     use std::path::Path as FilePath;
 
     use crate::core::db::BlueberryDatabase;
     use crate::core::module_map::{ModuleMap, ModulePath};
-    use crate::core::semantic_analysis::ast_lowering::dumper::{DumpTypes, HirBodyDumper};
+    use crate::core::semantic_analysis::ast_lowering::hir_dumper::HirDumper;
+    use crate::core::semantic_analysis::semantic_diagnostics_of;
     use crate::core::source_file_key::SourceFileKey;
 
     #[test]
@@ -1326,7 +1328,7 @@ mod tests {
             let input = fs::read_to_string(path).unwrap();
             let db = BlueberryDatabase::default();
             let file = SourceFileKey::new(&db, path.to_path_buf(), input);
-            insta::assert_snapshot!(HirBodyDumper::dump_file(&db, file, DumpTypes::Include));
+            insta::assert_snapshot!(HirDumper::new(&db, file).dump());
         });
     }
 
@@ -1334,10 +1336,53 @@ mod tests {
     fn test_module_type_dump() {
         insta::glob!("snapshot_inputs", "modules/*/main.bb", |path| {
             let db = BlueberryDatabase::default();
-            let modules = ModuleMap::load(&db, path.parent().unwrap()).unwrap();
+            let modules = ModuleMap::load_all(&db, path.parent().unwrap()).unwrap();
             let main = ModulePath::from_file_path(FilePath::new("main.bb"));
             let file = modules.files(&db)[&main];
-            insta::assert_snapshot!(HirBodyDumper::dump_file(&db, file, DumpTypes::Include));
+            insta::assert_snapshot!(HirDumper::new(&db, file).dump());
+        });
+    }
+
+    #[test]
+    fn test_diagnostics() {
+        insta::glob!("snapshot_inputs", "*.bb", |path| {
+            let input = fs::read_to_string(path).unwrap();
+            let db = BlueberryDatabase::default();
+            let file = SourceFileKey::new(&db, path.to_path_buf(), input);
+            let mut out = String::new();
+            for diagnostic in semantic_diagnostics_of(&db, file) {
+                writeln!(
+                    out,
+                    "{} {}: {}",
+                    diagnostic.code,
+                    usize::from(diagnostic.range.start()),
+                    diagnostic.message
+                )
+                .unwrap();
+            }
+            insta::assert_snapshot!(out);
+        });
+    }
+
+    #[test]
+    fn test_module_diagnostics() {
+        insta::glob!("snapshot_inputs", "modules/*/main.bb", |path| {
+            let db = BlueberryDatabase::default();
+            let modules = ModuleMap::load_all(&db, path.parent().unwrap()).unwrap();
+            let main = ModulePath::from_file_path(FilePath::new("main.bb"));
+            let file = modules.files(&db)[&main];
+            let mut out = String::new();
+            for diagnostic in semantic_diagnostics_of(&db, file) {
+                writeln!(
+                    out,
+                    "{} {}: {}",
+                    diagnostic.code,
+                    usize::from(diagnostic.range.start()),
+                    diagnostic.message
+                )
+                .unwrap();
+            }
+            insta::assert_snapshot!(out);
         });
     }
 }

@@ -1,0 +1,8 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+expression: out
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/unknown_types.bb
+---
+E0410 28: type annotations needed
+E0410 97: type annotations needed
+E0410 198: type annotations needed

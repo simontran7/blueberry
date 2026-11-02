@@ -1,0 +1,49 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+expression: out
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/errors.bb
+---
+E0401 20: mismatched types
+E0306 38: cannot find type `Foo` in this scope
+E0401 100: mismatched types
+E0401 119: mismatched types
+E0401 132: mismatched types
+E0401 147: `if` and `else` have incompatible types
+E0401 160: mismatched types
+E0305 192: cannot find `missing` in this scope
+E0306 212: cannot find type `Baz` in this scope
+E0305 225: cannot find `missing_function` in this scope
+E0406 274: expected function, found `I32`
+E0407 284: this function takes 1 argument but 2 arguments were supplied
+E0401 307: mismatched types
+E0407 318: this function takes 1 argument but 0 arguments were supplied
+E0408 368: cannot apply unary operator `-` to type `Bool`
+E0409 384: cannot add `Bool` to `Bool`
+E0401 407: mismatched types
+E0401 422: mismatched types
+E0413 467: `break` outside of a loop
+E0413 478: `continue` outside of a loop
+E0414 513: `break` with value from a `while` loop
+E0401 539: mismatched types
+E0415 569: return statement outside of function body
+E0412 605: invalid left-hand side of assignment
+E0401 619: mismatched types
+E0412 626: invalid left-hand side of assignment
+E0401 654: mismatched types
+E0401 721: mismatched types
+E0306 753: cannot find type `Missing` in this scope
+E0305 802: cannot find `missing` in this scope
+E0305 827: cannot find `missing` in this scope
+E0305 855: cannot find `missing` in this scope
+E0408 904: cannot apply unary operator `-` to type `U64`
+E0408 925: cannot apply unary operator `-` to type `U32`
+E0408 941: cannot apply unary operator `-` to type `U64`
+E0402 1036: `if` may be missing an `else` clause
+E0401 1081: mismatched types
+E0403 1088: `return;` in a function whose return type is not `()`
+E0401 1130: mismatched types
+E0401 1200: mismatched types
+E0408 1257: cannot apply unary operator `-` to type `U64`
+E0409 1332: cannot add `{integer}` to `({integer}, {integer})`
+E0409 1356: cannot multiply `Bool` by `{integer}`
+E0306 1419: cannot find type `Qux` in this scope

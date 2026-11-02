@@ -1,0 +1,42 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/unary.bb
+---
+function main()
+└─ Block: `()`
+   ├─ Expression;
+   │  ├─ Binary: `{error}`
+   │  │  ├─ operator: `+`
+   │  │  ├─ lhs
+   │  │  │  └─ Unary: `{error}`
+   │  │  │     ├─ operator: `-`
+   │  │  │     ├─ operand
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `a`
+   │  │  │     │     └─ range: [19, 20)
+   │  │  │     └─ range: [18, 20)
+   │  │  ├─ rhs
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `b`
+   │  │  │     └─ range: [23, 24)
+   │  │  └─ range: [18, 24)
+   │  └─ range: [18, 25)
+   ├─ Expression;
+   │  ├─ Binary: `Bool`
+   │  │  ├─ operator: `and`
+   │  │  ├─ lhs
+   │  │  │  └─ Unary: `Bool`
+   │  │  │     ├─ operator: `not`
+   │  │  │     ├─ operand
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `flag`
+   │  │  │     │     └─ range: [34, 38)
+   │  │  │     └─ range: [30, 38)
+   │  │  ├─ rhs
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `other`
+   │  │  │     └─ range: [43, 48)
+   │  │  └─ range: [30, 48)
+   │  └─ range: [30, 49)
+   └─ range: [12, 51)

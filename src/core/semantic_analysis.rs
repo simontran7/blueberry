@@ -17,7 +17,7 @@ use crate::core::semantic_analysis::name_resolution::definition_list::{
     Definition, DefinitionList,
 };
 
-use crate::core::common::diagnostic::{Diagnostic, DiagnosticLabel};
+use crate::core::common::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticLabel};
 use crate::core::semantic_analysis::name_resolution::import_list::ImportList;
 use crate::core::semantic_analysis::name_resolution::scope_tree::ScopeTree;
 use crate::core::semantic_analysis::type_checking::type_expression_resolution::resolve_type_expression;
@@ -30,10 +30,10 @@ use crate::core::syntactic_analysis::cst_of;
 pub(crate) mod signature {
     use std::sync::Arc;
 
+    use crate::core::semantic_analysis::ast_lowering::ast_signature_lowerer::AstSignatureLowerer;
     use crate::core::semantic_analysis::ast_lowering::nodes::{
         HirNodeRanges, Signature, SignatureKind,
     };
-    use crate::core::semantic_analysis::ast_lowering::signature_lowerer::SignatureLowerer;
     use crate::core::semantic_analysis::name_resolution::definition_list::Definition;
     use crate::core::semantic_analysis::type_checking::type_expression_resolution::resolve_type_expression;
     use crate::core::semantic_analysis::type_checking::types::Ty;
@@ -42,7 +42,7 @@ pub(crate) mod signature {
     #[salsa::tracked]
     pub(crate) fn type_of<'db>(db: &'db dyn crate::Db, definition: Definition<'db>) -> Ty<'db> {
         let signature = hir_of(db, definition);
-        // the unknown paths are reported by `definition_diagnostics_of`
+        // the unknown paths are reported by `signature_diagnostics_of`
         let resolve = |annotation_handle| {
             resolve_type_expression(db, signature.store(), annotation_handle).ty
         };
@@ -86,7 +86,7 @@ pub(crate) mod signature {
         db: &'db dyn crate::Db,
         definition: Definition<'db>,
     ) -> (Arc<Signature<'db>>, Arc<HirNodeRanges>) {
-        let lowerer = SignatureLowerer::new(db, definition);
+        let lowerer = AstSignatureLowerer::new(db, definition);
         let (signature, ranges) = match definition {
             Definition::Function(key) => lowerer.lower_function(&key.to_ast_node(db)),
             Definition::Constant(key) => lowerer.lower_constant(&key.to_ast_node(db)),
@@ -99,7 +99,7 @@ pub(crate) mod signature {
 pub(crate) mod body {
     use std::sync::Arc;
 
-    use crate::core::semantic_analysis::ast_lowering::body_lowerer::BodyLowerer;
+    use crate::core::semantic_analysis::ast_lowering::ast_body_lowerer::AstBodyLowerer;
     use crate::core::semantic_analysis::ast_lowering::nodes::{Body, HirNodeRanges};
     use crate::core::semantic_analysis::name_resolution::definition_list::Definition;
     use crate::core::semantic_analysis::type_checking::type_checker::{
@@ -145,7 +145,7 @@ pub(crate) mod body {
         db: &'db dyn crate::Db,
         definition: Definition<'db>,
     ) -> (Arc<Body<'db>>, Arc<HirNodeRanges>) {
-        let lowerer = BodyLowerer::new(db, definition.file(db), definition);
+        let lowerer = AstBodyLowerer::new(db, definition.file(db), definition);
         let (body, ranges) = match definition {
             Definition::Function(key) => lowerer.lower_function(&key.to_ast_node(db)),
             Definition::Constant(key) => lowerer.lower_constant(&key.to_ast_node(db)),
@@ -215,8 +215,7 @@ fn collect_definitions<'db>(
     Arc::new(definition_list)
 }
 
-/// Returns every definition in `file`, including nested ones, depth-first: each definition is
-/// followed by the ones nested inside it.
+/// Returns every definition in `file`, including nested ones, in a depth-first order
 ///
 /// Used for diagnostics and MIR dumping.
 pub(crate) fn all_definitions_of<'db>(
@@ -261,6 +260,7 @@ pub(crate) fn imports_of<'db>(db: &'db dyn crate::Db, file: SourceFileKey) -> Ar
     let root_file = File::cast(root_node).unwrap();
 
     let mut paths = Vec::new();
+
     for item in root_file.items() {
         let ast::TopLevelItem::Import(import_declaration) = item else {
             continue;
@@ -278,7 +278,7 @@ pub(crate) fn imports_of<'db>(db: &'db dyn crate::Db, file: SourceFileKey) -> Ar
 
 /// Takes an import's path and returns that module's [`SourceFileKey`]
 #[salsa::tracked]
-pub(crate) fn module_file_of<'db>(
+pub(crate) fn module_of<'db>(
     db: &'db dyn crate::Db,
     path: ast_lowering::nodes::Path<'db>,
 ) -> Option<SourceFileKey> {
@@ -293,8 +293,19 @@ pub(crate) fn module_file_of<'db>(
 }
 
 // ---- Diagnostics ----
+/// Returns every semantic error in `file`, in source order.
+pub(crate) fn semantic_diagnostics_of(db: &dyn crate::Db, file: SourceFileKey) -> Vec<Diagnostic> {
+    let mut diagnostics = file_diagnostics_of(db, file);
+    for definition in all_definitions_of(db, file) {
+        diagnostics.extend(signature_diagnostics_of(db, definition).iter().cloned());
+        diagnostics.extend(body_diagnostics_of(db, definition).iter().cloned());
+    }
+    diagnostics.sort_by_key(|diagnostic| diagnostic.range.start());
+    diagnostics
+}
+
 #[salsa::tracked]
-pub(crate) fn definition_diagnostics_of<'db>(
+fn signature_diagnostics_of<'db>(
     db: &'db dyn crate::Db,
     definition: Definition<'db>,
 ) -> Arc<[Diagnostic]> {
@@ -312,7 +323,7 @@ pub(crate) fn definition_diagnostics_of<'db>(
             let range =
                 signature_ranges.type_expression_absolute_range(unknown_path.handle, anchor);
             diagnostics.push(Diagnostic::new(
-                "E0412",
+                DiagnosticCode::E0306,
                 &format!("cannot find type `{name}` in this scope"),
                 range,
                 vec![DiagnosticLabel::primary(range, "not found in this scope")],
@@ -333,7 +344,7 @@ pub(crate) fn definition_diagnostics_of<'db>(
         let name = name.text(db);
         let range = ranges.local_binding_absolute_range(binding_handle, anchor);
         diagnostics.push(Diagnostic::new(
-            "E0415",
+            DiagnosticCode::E0304,
             &format!("identifier `{name}` is bound more than once in this parameter list"),
             range,
             vec![DiagnosticLabel::primary(
@@ -343,97 +354,120 @@ pub(crate) fn definition_diagnostics_of<'db>(
         ));
     }
 
-    // resolve body semantic diagnostics
-    let semantics = body::semantics_of(db, definition);
-    diagnostics.extend(
-        semantics
-            .diagnostics()
-            .iter()
-            .map(|diagnostic| diagnostic.resolve(db, definition)),
-    );
-
     diagnostics.into()
 }
 
-/// Returns the errors about definitions in the same scope that share a name.
-pub(crate) fn duplicate_definition_diagnostics_of(
-    db: &dyn crate::Db,
-    file: SourceFileKey,
-) -> Vec<Diagnostic> {
-    let mut diagnostics = Vec::new();
-    // where each name in each scope is first defined
-    let mut first_ranges = HashMap::new();
-    for definition in all_definitions_of(db, file) {
-        let name = definition.name(db);
-        // a definition without a name is never collected
-        let name_range = match definition {
-            Definition::Function(key) => key.to_ast_node(db).name(),
-            Definition::Constant(key) => key.to_ast_node(db).name(),
-        }
-        .unwrap()
-        .range();
-
-        let Some(first_range) = first_ranges.get(&(definition.source(db), name)) else {
-            first_ranges.insert((definition.source(db), name), name_range);
-            continue;
-        };
-
-        let name = name.text(db);
-        diagnostics.push(Diagnostic::new(
-            "E0428",
-            &format!("the name `{name}` is defined multiple times"),
-            name_range,
-            vec![
-                DiagnosticLabel::primary(name_range, format!("`{name}` redefined here")),
-                DiagnosticLabel::secondary(
-                    *first_range,
-                    format!("previous definition of `{name}` here"),
-                ),
-            ],
-        ));
-    }
-    diagnostics
+#[salsa::tracked]
+fn body_diagnostics_of<'db>(
+    db: &'db dyn crate::Db,
+    definition: Definition<'db>,
+) -> Arc<[Diagnostic]> {
+    let semantics = body::semantics_of(db, definition);
+    semantics
+        .diagnostics()
+        .iter()
+        .map(|diagnostic| diagnostic.resolve(db, definition))
+        .collect()
 }
 
-pub(crate) fn import_diagnostics_of(db: &dyn crate::Db, file: SourceFileKey) -> Vec<Diagnostic> {
+fn file_diagnostics_of(db: &dyn crate::Db, file: SourceFileKey) -> Vec<Diagnostic> {
     let green_root = cst_of(db, file).clone();
     let red_root = RedNode::new(green_root);
     let ast_root = File::cast(red_root).unwrap();
 
     let mut diagnostics = Vec::new();
-    for item in ast_root.items() {
-        // retain only imports
-        let ast::TopLevelItem::Import(import_declaration) = item else {
-            continue;
-        };
-        let Some(ast_path) = import_declaration.path() else {
-            continue;
-        };
-        let Some(hir_path) = ast_lowering::path_lowering::lower_path(db, &ast_path) else {
-            continue;
-        };
-        // produce a diagnostic if hir `path` is not found in the module map
-        if module_file_of(db, hir_path).is_some() {
-            continue;
-        }
 
-        let segments: Vec<String> = hir_path
-            .segments(db)
-            .iter()
-            .map(|segment| segment.text(db).to_string())
-            .collect();
-        let label = match segments.split_last() {
-            Some((name, [])) => format!("no `{name}` in the root"),
-            Some((name, parent)) => format!("no `{name}` in `{}`", parent.join("::")),
-            None => unreachable!("an import path has at least one segment"),
-        };
-        let range = ast_path.red().range();
-        diagnostics.push(Diagnostic::new(
-            "E0432",
-            &format!("unresolved import `{}`", segments.join("::")),
-            range,
-            vec![DiagnosticLabel::primary(range, label)],
-        ));
+    let mut import_ranges = HashMap::new();
+
+    for item in ast_root.items() {
+        if let ast::TopLevelItem::Import(import_declaration) = item
+            && let Some(ast_path) = import_declaration.path()
+            && let Some(hir_path) = ast_lowering::path_lowering::lower_path(db, &ast_path)
+        {
+            let range = ast_path.red().range();
+
+            // report imports of modules that don't exist or can't be read
+            if module_of(db, hir_path).is_none() {
+                let segments: Vec<String> = hir_path
+                    .segments(db)
+                    .iter()
+                    .map(|segment| segment.text(db).to_string())
+                    .collect();
+                let module_path = ModulePath::new(segments.clone().into_boxed_slice());
+                if let Some(read_error) = ModuleMap::try_get(db)
+                    .and_then(|modules| modules.unreadable(db).get(&module_path))
+                {
+                    let file_path = format!("{}.bb", segments.join("/"));
+                    diagnostics.push(Diagnostic::new(
+                        DiagnosticCode::E0309,
+                        &format!("couldn't read `{file_path}`: {read_error}"),
+                        range,
+                        vec![DiagnosticLabel::primary(range, "couldn't read this module")],
+                    ));
+                } else {
+                    let label = match segments.split_last() {
+                        Some((name, [])) => format!("no `{name}` in the root"),
+                        Some((name, parent)) => format!("no `{name}` in `{}`", parent.join("::")),
+                        None => unreachable!("an import path has at least one segment"),
+                    };
+                    diagnostics.push(Diagnostic::new(
+                        DiagnosticCode::E0301,
+                        &format!("unresolved import `{}`", segments.join("::")),
+                        range,
+                        vec![DiagnosticLabel::primary(range, label)],
+                    ));
+                }
+            }
+
+            // report imports that bring the same name into scope
+            let name = *hir_path.segments(db).last().unwrap();
+            if let Some(previous_range) = import_ranges.insert(name, range) {
+                let name = name.text(db);
+                diagnostics.push(Diagnostic::new(
+                    DiagnosticCode::E0302,
+                    &format!("the name `{name}` is defined multiple times"),
+                    range,
+                    vec![
+                        DiagnosticLabel::primary(range, format!("`{name}` reimported here")),
+                        DiagnosticLabel::secondary(
+                            previous_range,
+                            format!("previous import of `{name}` here"),
+                        ),
+                    ],
+                ));
+            }
+        }
     }
+
+    // report definitions in the same scope that share a name
+    let mut name_ranges = HashMap::new();
+
+    for definition in all_definitions_of(db, file) {
+        let name = definition.name(db);
+
+        let range = match definition {
+            Definition::Function(key) => key.to_ast_node(db).name(),
+            Definition::Constant(key) => key.to_ast_node(db).name(),
+        }
+        .unwrap() // a definition without a name is never collected
+        .range();
+
+        if let Some(previous_range) = name_ranges.insert((definition.source(db), name), range) {
+            let name = name.text(db);
+            diagnostics.push(Diagnostic::new(
+                DiagnosticCode::E0303,
+                &format!("the name `{name}` is defined multiple times"),
+                range,
+                vec![
+                    DiagnosticLabel::primary(range, format!("`{name}` redefined here")),
+                    DiagnosticLabel::secondary(
+                        previous_range,
+                        format!("previous definition of `{name}` here"),
+                    ),
+                ],
+            ));
+        }
+    }
+
     diagnostics
 }

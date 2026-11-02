@@ -1,1 +1,1 @@
-- [ ] report constant cycles (`E0391`) with salsa cycle handling, when adding const evaluation: `const A: I32 = B; const B: I32 = A;` is accepted today
+- [ ] report constant cycles with salsa cycle handling, when adding const evaluation: `const A: I32 = B; const B: I32 = A;` is accepted today

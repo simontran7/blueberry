@@ -1,0 +1,48 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/loop.bb
+---
+function main()
+└─ Block: `Bottom`
+   ├─ Expression
+   │  ├─ Loop: `Bottom`
+   │  │  ├─ source: `loop`
+   │  │  ├─ body
+   │  │  │  └─ Block: `()`
+   │  │  │     └─ range: [23, 25)
+   │  │  └─ range: [18, 25)
+   │  └─ range: [18, 25)
+   ├─ Expression;
+   │  ├─ Unary: `I32`
+   │  │  ├─ operator: `-`
+   │  │  ├─ operand
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `1`
+   │  │  │     └─ range: [31, 32)
+   │  │  └─ range: [30, 32)
+   │  └─ range: [30, 33)
+   └─ range: [12, 35)
+
+function g()
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `x`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [56, 57)
+   │  ├─ initializer
+   │  │  └─ Loop: `I32`
+   │  │     ├─ source: `loop`
+   │  │     ├─ body
+   │  │     │  └─ Block: `Bottom`
+   │  │     │     ├─ Expression;
+   │  │     │     │  ├─ Break: `Bottom`
+   │  │     │     │  │  ├─ Integer: `I32`
+   │  │     │     │  │  │  ├─ value: `5`
+   │  │     │     │  │  │  └─ range: [81, 82)
+   │  │     │     │  │  └─ range: [75, 82)
+   │  │     │     │  └─ range: [75, 83)
+   │  │     │     └─ range: [65, 89)
+   │  │     └─ range: [60, 89)
+   │  └─ range: [52, 90)
+   └─ range: [46, 92)

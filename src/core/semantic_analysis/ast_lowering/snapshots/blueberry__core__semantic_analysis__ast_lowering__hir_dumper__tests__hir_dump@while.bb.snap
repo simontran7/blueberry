@@ -1,0 +1,40 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/while.bb
+---
+function f()
+└─ Block: `()`
+   ├─ tail
+   │  └─ Loop: `()`
+   │     ├─ source: `while`
+   │     ├─ body
+   │     │  └─ Block: `()`
+   │     │     ├─ tail
+   │     │     │  └─ If: `()`
+   │     │     │     ├─ condition
+   │     │     │     │  └─ Binary: `Bool`
+   │     │     │     │     ├─ operator: `<`
+   │     │     │     │     ├─ lhs
+   │     │     │     │     │  └─ Path: `{error}`
+   │     │     │     │     │     ├─ name: `x`
+   │     │     │     │     │     └─ range: [21, 22)
+   │     │     │     │     ├─ rhs
+   │     │     │     │     │  └─ Integer: `{error}`
+   │     │     │     │     │     ├─ value: `10`
+   │     │     │     │     │     └─ range: [25, 27)
+   │     │     │     │     └─ range: [21, 27)
+   │     │     │     ├─ then_branch
+   │     │     │     │  └─ Block: `Bottom`
+   │     │     │     │     ├─ Expression;
+   │     │     │     │     │  ├─ Break: `Bottom`
+   │     │     │     │     │  │  └─ range: [38, 43)
+   │     │     │     │     │  └─ range: [38, 44)
+   │     │     │     │     └─ range: [28, 50)
+   │     │     │     ├─ else_branch
+   │     │     │     │  └─ Break: `Bottom`
+   │     │     │     │     └─ range: [15, 50)
+   │     │     │     └─ range: [15, 50)
+   │     │     └─ range: [15, 50)
+   │     └─ range: [15, 50)
+   └─ range: [9, 52)

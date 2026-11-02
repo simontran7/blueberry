@@ -4,7 +4,7 @@ use crate::core::semantic_analysis::keys::{BlockKey, ConstantKey, FunctionKey};
 use crate::core::semantic_analysis::name_resolution::definition_list::Definition;
 use crate::core::semantic_analysis::name_resolution::scope_tree::ScopeView;
 use crate::core::semantic_analysis::{
-    block_definitions_of, imports_of, module_file_of, top_level_definitions_of,
+    block_definitions_of, imports_of, module_of, top_level_definitions_of,
 };
 use crate::core::source_file_key::SourceFileKey;
 
@@ -108,16 +108,12 @@ impl<'a, 'db> Resolver<'a, 'db> {
         }
 
         // check whether `name` is an imported module
-        let imports: Vec<_> = imports_of(db, self.file).matching(db, name).collect();
-        if imports.is_empty() {
-            return None;
-        }
-        Some(
-            imports
-                .into_iter()
-                .find_map(|path| *module_file_of(db, path))
-                .map_or(Resolution::Error, Resolution::Module),
-        )
+        let import = imports_of(db, self.file)
+            .paths()
+            .iter()
+            .copied()
+            .find(|path| path.segments(db).last() == Some(&name))?;
+        Some(module_of(db, import).map_or(Resolution::Error, Resolution::Module))
     }
 }
 

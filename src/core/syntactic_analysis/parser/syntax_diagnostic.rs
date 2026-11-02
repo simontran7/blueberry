@@ -1,4 +1,4 @@
-use crate::core::common::diagnostic::{Diagnostic, DiagnosticLabel};
+use crate::core::common::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticLabel};
 use crate::core::common::text_range::AbsoluteTextRange;
 
 /// A syntax error the parser found, whose range and found text aren't known until the CST is assembled. This is
@@ -16,7 +16,7 @@ impl UnresolvedSyntaxDiagnostic {
     pub(crate) fn resolve(&self, range: AbsoluteTextRange, found: &str) -> Diagnostic {
         let Self { expected } = self;
         Diagnostic::new(
-            "E0101",
+            DiagnosticCode::E0201,
             &format!("expected `{expected}`, found `{found}`"),
             range,
             vec![DiagnosticLabel::primary(

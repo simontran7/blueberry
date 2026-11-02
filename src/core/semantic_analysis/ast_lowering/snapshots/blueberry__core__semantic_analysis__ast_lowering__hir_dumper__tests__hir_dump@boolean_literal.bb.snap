@@ -1,0 +1,18 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/boolean_literal.bb
+---
+function f()
+└─ Block: `()`
+   ├─ Expression;
+   │  ├─ Boolean: `Bool`
+   │  │  ├─ value: `true`
+   │  │  └─ range: [15, 19)
+   │  └─ range: [15, 20)
+   ├─ Expression;
+   │  ├─ Boolean: `Bool`
+   │  │  ├─ value: `false`
+   │  │  └─ range: [25, 30)
+   │  └─ range: [25, 31)
+   └─ range: [9, 33)

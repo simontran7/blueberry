@@ -1,0 +1,20 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/block.bb
+---
+function f()
+└─ Block: `{error}`
+   ├─ tail
+   │  └─ Binary: `I32`
+   │     ├─ operator: `+`
+   │     ├─ lhs
+   │     │  └─ Integer: `I32`
+   │     │     ├─ value: `1`
+   │     │     └─ range: [15, 16)
+   │     ├─ rhs
+   │     │  └─ Integer: `I32`
+   │     │     ├─ value: `2`
+   │     │     └─ range: [19, 20)
+   │     └─ range: [15, 20)
+   └─ range: [9, 22)

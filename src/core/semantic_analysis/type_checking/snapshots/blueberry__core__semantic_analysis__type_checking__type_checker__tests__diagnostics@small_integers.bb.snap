@@ -1,0 +1,11 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+expression: out
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/small_integers.bb
+---
+E0411 170: literal out of range for `I8`
+E0411 212: literal out of range for `I8`
+E0411 253: literal out of range for `U8`
+E0411 296: literal out of range for `I16`
+E0411 338: literal out of range for `U16`
+E0408 424: cannot apply unary operator `-` to type `U8`

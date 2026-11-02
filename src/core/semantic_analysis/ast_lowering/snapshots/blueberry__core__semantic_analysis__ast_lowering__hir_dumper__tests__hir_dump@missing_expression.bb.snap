@@ -1,0 +1,167 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/missing_expression.bb
+---
+constant C: i32
+└─ Error: `{error}`
+   └─ range: [0, 16)
+
+function f()
+└─ Block: `Bottom`
+   ├─ Expression;
+   │  ├─ Binary: `{error}`
+   │  │  ├─ operator: `+`
+   │  │  ├─ lhs
+   │  │  │  └─ Integer: `{error}`
+   │  │  │     ├─ value: `1`
+   │  │  │     └─ range: [33, 34)
+   │  │  ├─ rhs
+   │  │  │  └─ Error: `{error}`
+   │  │  │     └─ range: [33, 36)
+   │  │  └─ range: [33, 36)
+   │  └─ range: [33, 37)
+   ├─ Expression;
+   │  ├─ Assignment: `()`
+   │  │  ├─ target
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `x`
+   │  │  │     └─ range: [42, 43)
+   │  │  ├─ value
+   │  │  │  └─ Error: `{error}`
+   │  │  │     └─ range: [42, 45)
+   │  │  └─ range: [42, 45)
+   │  └─ range: [42, 47)
+   ├─ Expression;
+   │  ├─ Unary: `{error}`
+   │  │  ├─ operator: `-`
+   │  │  ├─ operand
+   │  │  │  └─ Error: `{error}`
+   │  │  │     └─ range: [52, 53)
+   │  │  └─ range: [52, 53)
+   │  └─ range: [52, 54)
+   ├─ Let
+   │  ├─ name: `y`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [63, 64)
+   │  ├─ initializer
+   │  │  └─ Error: `{error}`
+   │  │     └─ range: [59, 68)
+   │  └─ range: [59, 68)
+   ├─ Expression
+   │  ├─ Binary: `{error}`
+   │  │  ├─ operator: `+`
+   │  │  ├─ lhs
+   │  │  │  └─ Integer: `{error}`
+   │  │  │     ├─ value: `1`
+   │  │  │     └─ range: [73, 74)
+   │  │  ├─ rhs
+   │  │  │  └─ Error: `{error}`
+   │  │  │     └─ range: [73, 76)
+   │  │  └─ range: [73, 76)
+   │  └─ range: [73, 76)
+   ├─ Expression
+   │  ├─ If: `()`
+   │  │  ├─ condition
+   │  │  │  └─ Block: `{error}`
+   │  │  │     └─ range: [87, 90)
+   │  │  ├─ then_branch
+   │  │  │  └─ Error: `{error}`
+   │  │  │     └─ range: [84, 90)
+   │  │  └─ range: [84, 90)
+   │  └─ range: [84, 90)
+   ├─ Expression
+   │  ├─ Loop: `()`
+   │  │  ├─ source: `while`
+   │  │  ├─ body
+   │  │  │  └─ Block: `()`
+   │  │  │     ├─ tail
+   │  │  │     │  └─ If: `()`
+   │  │  │     │     ├─ condition
+   │  │  │     │     │  └─ Block: `{error}`
+   │  │  │     │     │     └─ range: [101, 104)
+   │  │  │     │     ├─ then_branch
+   │  │  │     │     │  └─ Block: `()`
+   │  │  │     │     │     └─ range: [101, 104)
+   │  │  │     │     ├─ else_branch
+   │  │  │     │     │  └─ Break: `Bottom`
+   │  │  │     │     │     └─ range: [95, 104)
+   │  │  │     │     └─ range: [95, 104)
+   │  │  │     └─ range: [95, 104)
+   │  │  └─ range: [95, 104)
+   │  └─ range: [95, 104)
+   ├─ Expression;
+   │  ├─ Return: `Bottom`
+   │  │  └─ range: [109, 115)
+   │  └─ range: [109, 116)
+   ├─ Expression;
+   │  ├─ Call: `{error}`
+   │  │  ├─ callee
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `foo`
+   │  │  │     └─ range: [121, 124)
+   │  │  ├─ argument
+   │  │  │  └─ Binary: `{error}`
+   │  │  │     ├─ operator: `+`
+   │  │  │     ├─ lhs
+   │  │  │     │  └─ Integer: `{error}`
+   │  │  │     │     ├─ value: `1`
+   │  │  │     │     └─ range: [125, 126)
+   │  │  │     ├─ rhs
+   │  │  │     │  └─ Error: `{error}`
+   │  │  │     │     └─ range: [125, 128)
+   │  │  │     └─ range: [125, 128)
+   │  │  └─ range: [121, 130)
+   │  └─ range: [121, 131)
+   ├─ Expression;
+   │  ├─ If: `{error}`
+   │  │  ├─ condition
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `x`
+   │  │  │     └─ range: [139, 140)
+   │  │  ├─ then_branch
+   │  │  │  └─ Error: `{error}`
+   │  │  │     └─ range: [136, 140)
+   │  │  └─ range: [136, 140)
+   │  └─ range: [136, 141)
+   ├─ Expression;
+   │  ├─ Loop: `()`
+   │  │  ├─ source: `while`
+   │  │  ├─ body
+   │  │  │  └─ Block: `()`
+   │  │  │     ├─ tail
+   │  │  │     │  └─ If: `()`
+   │  │  │     │     ├─ condition
+   │  │  │     │     │  └─ Path: `{error}`
+   │  │  │     │     │     ├─ name: `x`
+   │  │  │     │     │     └─ range: [152, 153)
+   │  │  │     │     ├─ then_branch
+   │  │  │     │     │  └─ Error: `{error}`
+   │  │  │     │     │     └─ range: [146, 153)
+   │  │  │     │     ├─ else_branch
+   │  │  │     │     │  └─ Break: `Bottom`
+   │  │  │     │     │     └─ range: [146, 153)
+   │  │  │     │     └─ range: [146, 153)
+   │  │  │     └─ range: [146, 153)
+   │  │  └─ range: [146, 153)
+   │  └─ range: [146, 154)
+   ├─ Expression;
+   │  ├─ Loop: `Bottom`
+   │  │  ├─ source: `loop`
+   │  │  ├─ body
+   │  │  │  └─ Error: `{error}`
+   │  │  │     └─ range: [159, 163)
+   │  │  └─ range: [159, 163)
+   │  └─ range: [159, 164)
+   ├─ Expression;
+   │  ├─ If: `()`
+   │  │  ├─ condition
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `x`
+   │  │  │     └─ range: [172, 173)
+   │  │  ├─ then_branch
+   │  │  │  └─ Block: `()`
+   │  │  │     └─ range: [174, 177)
+   │  │  └─ range: [169, 182)
+   │  └─ range: [169, 184)
+   └─ range: [27, 186)

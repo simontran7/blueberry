@@ -1,24 +1,73 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-expression: "HirBodyDumper::dump_file_with_types(&db, file)"
+expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/let_and_paths.bb
 ---
 constant LIMIT: I64
-└─ Integer 10 19..21: I64
+└─ Integer: `I64`
+   ├─ value: `10`
+   └─ range: [19, 21)
 
 function f(x: I32) -> I32
-└─ Block 46..171: I32
-   ├─ Let y: I32
-   │  └─ initializer: Path x 60..61: I32
-   ├─ Let z: U64
-   │  ├─ type: U64
-   │  └─ initializer: Integer 7 80..81: U64
-   ├─ Let w: I32
-   │  └─ initializer: Integer 3 95..96: I32
-   ├─ Let limit: I64
-   │  └─ initializer: Path LIMIT 114..119: I64
-   ├─ Let shadow: I32
-   │  └─ initializer: Integer 1 138..139: I32
-   ├─ Let shadow: Bool
-   │  └─ initializer: Boolean true 158..162: Bool
-   └─ tail: Path y 168..169: I32
+└─ Block: `I32`
+   ├─ Let
+   │  ├─ name: `y`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [56, 57)
+   │  ├─ initializer
+   │  │  └─ Path: `I32`
+   │  │     ├─ name: `x`
+   │  │     └─ range: [60, 61)
+   │  └─ range: [52, 62)
+   ├─ Let
+   │  ├─ name: `z`
+   │  │  ├─ type: `U64`
+   │  │  └─ range: [71, 72)
+   │  ├─ annotation: `U64`
+   │  │  └─ range: [74, 77)
+   │  ├─ initializer
+   │  │  └─ Integer: `U64`
+   │  │     ├─ value: `7`
+   │  │     └─ range: [80, 81)
+   │  └─ range: [67, 82)
+   ├─ Let
+   │  ├─ name: `w`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [91, 92)
+   │  ├─ initializer
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `3`
+   │  │     └─ range: [95, 96)
+   │  └─ range: [87, 97)
+   ├─ Let
+   │  ├─ name: `limit`
+   │  │  ├─ type: `I64`
+   │  │  └─ range: [106, 111)
+   │  ├─ initializer
+   │  │  └─ Path: `I64`
+   │  │     ├─ name: `LIMIT`
+   │  │     └─ range: [114, 119)
+   │  └─ range: [102, 120)
+   ├─ Let
+   │  ├─ name: `shadow`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [129, 135)
+   │  ├─ initializer
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `1`
+   │  │     └─ range: [138, 139)
+   │  └─ range: [125, 140)
+   ├─ Let
+   │  ├─ name: `shadow`
+   │  │  ├─ type: `Bool`
+   │  │  └─ range: [149, 155)
+   │  ├─ initializer
+   │  │  └─ Boolean: `Bool`
+   │  │     ├─ value: `true`
+   │  │     └─ range: [158, 162)
+   │  └─ range: [145, 163)
+   ├─ tail
+   │  └─ Path: `I32`
+   │     ├─ name: `y`
+   │     └─ range: [168, 169)
+   └─ range: [46, 171)

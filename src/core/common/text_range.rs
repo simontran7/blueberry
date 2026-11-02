@@ -1,3 +1,4 @@
+use std::fmt;
 use std::ops::{Add, AddAssign, Index, Range, Sub};
 
 /// A position in a file: the number of bytes before it.
@@ -23,6 +24,17 @@ pub(crate) struct RelativeTextRange {
     start: TextLength,
     /// the distance from the anchor to the range's end
     end: TextLength,
+}
+
+impl fmt::Display for AbsoluteTextRange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "[{}, {})",
+            usize::from(self.start),
+            usize::from(self.end)
+        )
+    }
 }
 
 impl AbsoluteTextRange {

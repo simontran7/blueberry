@@ -1,51 +1,155 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-expression: "HirBodyDumper::dump_file_with_types(&db, file)"
+expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/loops.bb
 ---
 function f() -> I32
-└─ Block 16..288: I32
-   ├─ Let x: I32
-   │  └─ initializer: Loop Loop 30..59: I32
-   │     └─ Block 35..59: Bottom
-   │        └─ Expression ;
-   │           └─ Break 45..52: Bottom
-   │              └─ Integer 5 51..52: I32
-   ├─ Let y: U64
-   │  ├─ type: U64
-   │  └─ initializer: Loop Loop 78..139: U64
-   │     └─ Block 83..139: ()
-   │        └─ tail: If 93..133: ()
-   │           ├─ condition: Boolean true 96..100: Bool
-   │           └─ then: Block 101..133: Bottom
-   │              └─ Expression ;
-   │                 └─ Break 115..122: Bottom
-   │                    └─ Integer 1 121..122: U64
-   ├─ Let mut i: I32
-   │  └─ initializer: Integer 0 157..158: I32
+└─ Block: `I32`
+   ├─ Let
+   │  ├─ name: `x`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [26, 27)
+   │  ├─ initializer
+   │  │  └─ Loop: `I32`
+   │  │     ├─ source: `loop`
+   │  │     ├─ body
+   │  │     │  └─ Block: `Bottom`
+   │  │     │     ├─ Expression;
+   │  │     │     │  ├─ Break: `Bottom`
+   │  │     │     │  │  ├─ Integer: `I32`
+   │  │     │     │  │  │  ├─ value: `5`
+   │  │     │     │  │  │  └─ range: [51, 52)
+   │  │     │     │  │  └─ range: [45, 52)
+   │  │     │     │  └─ range: [45, 53)
+   │  │     │     └─ range: [35, 59)
+   │  │     └─ range: [30, 59)
+   │  └─ range: [22, 60)
+   ├─ Let
+   │  ├─ name: `y`
+   │  │  ├─ type: `U64`
+   │  │  └─ range: [69, 70)
+   │  ├─ annotation: `U64`
+   │  │  └─ range: [72, 75)
+   │  ├─ initializer
+   │  │  └─ Loop: `U64`
+   │  │     ├─ source: `loop`
+   │  │     ├─ body
+   │  │     │  └─ Block: `()`
+   │  │     │     ├─ tail
+   │  │     │     │  └─ If: `()`
+   │  │     │     │     ├─ condition
+   │  │     │     │     │  └─ Boolean: `Bool`
+   │  │     │     │     │     ├─ value: `true`
+   │  │     │     │     │     └─ range: [96, 100)
+   │  │     │     │     ├─ then_branch
+   │  │     │     │     │  └─ Block: `Bottom`
+   │  │     │     │     │     ├─ Expression;
+   │  │     │     │     │     │  ├─ Break: `Bottom`
+   │  │     │     │     │     │  │  ├─ Integer: `U64`
+   │  │     │     │     │     │  │  │  ├─ value: `1`
+   │  │     │     │     │     │  │  │  └─ range: [121, 122)
+   │  │     │     │     │     │  │  └─ range: [115, 122)
+   │  │     │     │     │     │  └─ range: [115, 123)
+   │  │     │     │     │     └─ range: [101, 133)
+   │  │     │     │     └─ range: [93, 133)
+   │  │     │     └─ range: [83, 139)
+   │  │     └─ range: [78, 139)
+   │  └─ range: [65, 140)
+   ├─ Let
+   │  ├─ name: `i`
+   │  │  ├─ type: `I32`
+   │  │  ├─ mutable: true
+   │  │  └─ range: [153, 154)
+   │  ├─ initializer
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `0`
+   │  │     └─ range: [157, 158)
+   │  └─ range: [145, 159)
    ├─ Expression
-   │  └─ Loop While 164..255: ()
-   │     └─ Block 164..255: ()
-   │        └─ tail: If 164..255: ()
-   │           ├─ condition: Binary < 170..176: Bool
-   │           │  ├─ Path i 170..171: I32
-   │           │  └─ Integer 10 174..176: I32
-   │           ├─ then: Block 177..255: ()
-   │           │  ├─ Expression ;
-   │           │  │  └─ Assignment 187..196: ()
-   │           │  │     ├─ Path i 187..188: I32
-   │           │  │     └─ Binary + 191..196: I32
-   │           │  │        ├─ Path i 191..192: I32
-   │           │  │        └─ Integer 1 195..196: I32
-   │           │  └─ tail: If 206..249: ()
-   │           │     ├─ condition: Binary == 209..215: Bool
-   │           │     │  ├─ Path i 209..210: I32
-   │           │     │  └─ Integer 5 214..215: I32
-   │           │     └─ then: Block 216..249: Bottom
-   │           │        └─ Expression ;
-   │           │           └─ Continue 230..238: Bottom
-   │           └─ else: Break 164..255: Bottom
-   ├─ Let never: Bottom
-   │  └─ initializer: Loop Loop 272..279: Bottom
-   │     └─ Block 277..279: ()
-   └─ tail: Path x 285..286: I32
+   │  ├─ Loop: `()`
+   │  │  ├─ source: `while`
+   │  │  ├─ body
+   │  │  │  └─ Block: `()`
+   │  │  │     ├─ tail
+   │  │  │     │  └─ If: `()`
+   │  │  │     │     ├─ condition
+   │  │  │     │     │  └─ Binary: `Bool`
+   │  │  │     │     │     ├─ operator: `<`
+   │  │  │     │     │     ├─ lhs
+   │  │  │     │     │     │  └─ Path: `I32`
+   │  │  │     │     │     │     ├─ name: `i`
+   │  │  │     │     │     │     └─ range: [170, 171)
+   │  │  │     │     │     ├─ rhs
+   │  │  │     │     │     │  └─ Integer: `I32`
+   │  │  │     │     │     │     ├─ value: `10`
+   │  │  │     │     │     │     └─ range: [174, 176)
+   │  │  │     │     │     └─ range: [170, 176)
+   │  │  │     │     ├─ then_branch
+   │  │  │     │     │  └─ Block: `()`
+   │  │  │     │     │     ├─ Expression;
+   │  │  │     │     │     │  ├─ Assignment: `()`
+   │  │  │     │     │     │  │  ├─ target
+   │  │  │     │     │     │  │  │  └─ Path: `I32`
+   │  │  │     │     │     │  │  │     ├─ name: `i`
+   │  │  │     │     │     │  │  │     └─ range: [187, 188)
+   │  │  │     │     │     │  │  ├─ value
+   │  │  │     │     │     │  │  │  └─ Binary: `I32`
+   │  │  │     │     │     │  │  │     ├─ operator: `+`
+   │  │  │     │     │     │  │  │     ├─ lhs
+   │  │  │     │     │     │  │  │     │  └─ Path: `I32`
+   │  │  │     │     │     │  │  │     │     ├─ name: `i`
+   │  │  │     │     │     │  │  │     │     └─ range: [191, 192)
+   │  │  │     │     │     │  │  │     ├─ rhs
+   │  │  │     │     │     │  │  │     │  └─ Integer: `I32`
+   │  │  │     │     │     │  │  │     │     ├─ value: `1`
+   │  │  │     │     │     │  │  │     │     └─ range: [195, 196)
+   │  │  │     │     │     │  │  │     └─ range: [191, 196)
+   │  │  │     │     │     │  │  └─ range: [187, 196)
+   │  │  │     │     │     │  └─ range: [187, 197)
+   │  │  │     │     │     ├─ tail
+   │  │  │     │     │     │  └─ If: `()`
+   │  │  │     │     │     │     ├─ condition
+   │  │  │     │     │     │     │  └─ Binary: `Bool`
+   │  │  │     │     │     │     │     ├─ operator: `==`
+   │  │  │     │     │     │     │     ├─ lhs
+   │  │  │     │     │     │     │     │  └─ Path: `I32`
+   │  │  │     │     │     │     │     │     ├─ name: `i`
+   │  │  │     │     │     │     │     │     └─ range: [209, 210)
+   │  │  │     │     │     │     │     ├─ rhs
+   │  │  │     │     │     │     │     │  └─ Integer: `I32`
+   │  │  │     │     │     │     │     │     ├─ value: `5`
+   │  │  │     │     │     │     │     │     └─ range: [214, 215)
+   │  │  │     │     │     │     │     └─ range: [209, 215)
+   │  │  │     │     │     │     ├─ then_branch
+   │  │  │     │     │     │     │  └─ Block: `Bottom`
+   │  │  │     │     │     │     │     ├─ Expression;
+   │  │  │     │     │     │     │     │  ├─ Continue: `Bottom`
+   │  │  │     │     │     │     │     │  │  └─ range: [230, 238)
+   │  │  │     │     │     │     │     │  └─ range: [230, 239)
+   │  │  │     │     │     │     │     └─ range: [216, 249)
+   │  │  │     │     │     │     └─ range: [206, 249)
+   │  │  │     │     │     └─ range: [177, 255)
+   │  │  │     │     ├─ else_branch
+   │  │  │     │     │  └─ Break: `Bottom`
+   │  │  │     │     │     └─ range: [164, 255)
+   │  │  │     │     └─ range: [164, 255)
+   │  │  │     └─ range: [164, 255)
+   │  │  └─ range: [164, 255)
+   │  └─ range: [164, 255)
+   ├─ Let
+   │  ├─ name: `never`
+   │  │  ├─ type: `Bottom`
+   │  │  └─ range: [264, 269)
+   │  ├─ initializer
+   │  │  └─ Loop: `Bottom`
+   │  │     ├─ source: `loop`
+   │  │     ├─ body
+   │  │     │  └─ Block: `()`
+   │  │     │     └─ range: [277, 279)
+   │  │     └─ range: [272, 279)
+   │  └─ range: [260, 280)
+   ├─ tail
+   │  └─ Path: `I32`
+   │     ├─ name: `x`
+   │     └─ range: [285, 286)
+   └─ range: [16, 288)

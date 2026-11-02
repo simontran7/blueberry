@@ -20,3 +20,6 @@ func errors(x: I32) {
     let g = ghost::thing;
     let h = undeclared::area;
 }
+
+import shapes::circle;
+import geometry::circle;

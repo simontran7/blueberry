@@ -1,0 +1,59 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/path_expression.bb
+---
+function f()
+└─ Block: `()`
+   ├─ Expression;
+   │  ├─ Path: `{error}`
+   │  │  ├─ name: `x`
+   │  │  └─ range: [15, 16)
+   │  └─ range: [15, 17)
+   ├─ Expression;
+   │  ├─ Path: `{error}`
+   │  │  ├─ name: `a::b`
+   │  │  └─ range: [22, 26)
+   │  └─ range: [22, 27)
+   ├─ Expression;
+   │  ├─ Call: `{error}`
+   │  │  ├─ callee
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `a::b::c`
+   │  │  │     └─ range: [32, 39)
+   │  │  ├─ argument
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `1`
+   │  │  │     └─ range: [40, 41)
+   │  │  └─ range: [32, 42)
+   │  └─ range: [32, 43)
+   ├─ Expression;
+   │  ├─ Binary: `{error}`
+   │  │  ├─ operator: `+`
+   │  │  ├─ lhs
+   │  │  │  └─ Call: `{error}`
+   │  │  │     ├─ callee
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `b::f`
+   │  │  │     │     └─ range: [48, 52)
+   │  │  │     └─ range: [48, 54)
+   │  │  ├─ rhs
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `x::y::z`
+   │  │  │     └─ range: [57, 64)
+   │  │  └─ range: [48, 64)
+   │  └─ range: [48, 65)
+   ├─ Expression;
+   │  ├─ Error: `{error}`
+   │  │  └─ range: [70, 73)
+   │  └─ range: [70, 74)
+   ├─ Expression;
+   │  ├─ Error: `{error}`
+   │  │  └─ range: [79, 85)
+   │  └─ range: [79, 86)
+   ├─ Expression;
+   │  ├─ Path: `{error}`
+   │  │  ├─ name: `c`
+   │  │  └─ range: [93, 94)
+   │  └─ range: [93, 95)
+   └─ range: [9, 97)

@@ -1,10 +1,7 @@
 use std::path::PathBuf;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 
-use crate::batch::driver::{CompileOptions, EmitKind};
-
-/// blueberry: the compiler for the blueberry programming language
 #[derive(Parser)]
 #[command(name = "blueberry", arg_required_else_help = true)]
 pub struct Cli {
@@ -16,9 +13,9 @@ pub struct Cli {
 pub enum Command {
     /// Check a program for errors
     Check(Flags),
-    /// Compile a program into an executable (not implemented yet)
+    /// Compile a program into an executable
     Build(Flags),
-    /// Build a program, then run it (not implemented yet)
+    /// Compile a program into an executable, then run it
     Run(Flags),
 }
 
@@ -32,13 +29,13 @@ pub struct Flags {
     pub emit: Vec<EmitKind>,
 }
 
-impl Flags {
-    pub fn into_options(self) -> CompileOptions {
-        CompileOptions {
-            path: self.path,
-            emit: self.emit,
-        }
-    }
+#[derive(Clone, PartialEq, ValueEnum)]
+pub enum EmitKind {
+    Tokens,
+    Cst,
+    Hir,
+    Mir,
+    LlvmIr,
 }
 
 fn parse_bb_path(s: &str) -> Result<PathBuf, String> {

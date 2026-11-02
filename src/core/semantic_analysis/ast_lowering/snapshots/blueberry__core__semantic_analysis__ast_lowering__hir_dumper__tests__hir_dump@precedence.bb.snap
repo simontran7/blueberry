@@ -1,0 +1,99 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/precedence.bb
+---
+function main()
+└─ Block: `()`
+   ├─ Expression;
+   │  ├─ Binary: `I32`
+   │  │  ├─ operator: `-`
+   │  │  ├─ lhs
+   │  │  │  └─ Binary: `I32`
+   │  │  │     ├─ operator: `+`
+   │  │  │     ├─ lhs
+   │  │  │     │  └─ Integer: `I32`
+   │  │  │     │     ├─ value: `1`
+   │  │  │     │     └─ range: [18, 19)
+   │  │  │     ├─ rhs
+   │  │  │     │  └─ Binary: `I32`
+   │  │  │     │     ├─ operator: `*`
+   │  │  │     │     ├─ lhs
+   │  │  │     │     │  └─ Integer: `I32`
+   │  │  │     │     │     ├─ value: `2`
+   │  │  │     │     │     └─ range: [22, 23)
+   │  │  │     │     ├─ rhs
+   │  │  │     │     │  └─ Integer: `I32`
+   │  │  │     │     │     ├─ value: `3`
+   │  │  │     │     │     └─ range: [26, 27)
+   │  │  │     │     └─ range: [22, 27)
+   │  │  │     └─ range: [18, 27)
+   │  │  ├─ rhs
+   │  │  │  └─ Binary: `I32`
+   │  │  │     ├─ operator: `mod`
+   │  │  │     ├─ lhs
+   │  │  │     │  └─ Binary: `I32`
+   │  │  │     │     ├─ operator: `div`
+   │  │  │     │     ├─ lhs
+   │  │  │     │     │  └─ Integer: `I32`
+   │  │  │     │     │     ├─ value: `4`
+   │  │  │     │     │     └─ range: [30, 31)
+   │  │  │     │     ├─ rhs
+   │  │  │     │     │  └─ Integer: `I32`
+   │  │  │     │     │     ├─ value: `2`
+   │  │  │     │     │     └─ range: [36, 37)
+   │  │  │     │     └─ range: [30, 37)
+   │  │  │     ├─ rhs
+   │  │  │     │  └─ Integer: `I32`
+   │  │  │     │     ├─ value: `3`
+   │  │  │     │     └─ range: [42, 43)
+   │  │  │     └─ range: [30, 43)
+   │  │  └─ range: [18, 43)
+   │  └─ range: [18, 44)
+   └─ range: [12, 46)
+
+function g()
+└─ Block: `()`
+   ├─ Expression;
+   │  ├─ Binary: `Bool`
+   │  │  ├─ operator: `or`
+   │  │  ├─ lhs
+   │  │  │  └─ Binary: `Bool`
+   │  │  │     ├─ operator: `<=`
+   │  │  │     ├─ lhs
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `a`
+   │  │  │     │     └─ range: [63, 64)
+   │  │  │     ├─ rhs
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `b`
+   │  │  │     │     └─ range: [68, 69)
+   │  │  │     └─ range: [63, 69)
+   │  │  ├─ rhs
+   │  │  │  └─ Binary: `Bool`
+   │  │  │     ├─ operator: `>=`
+   │  │  │     ├─ lhs
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `c`
+   │  │  │     │     └─ range: [73, 74)
+   │  │  │     ├─ rhs
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `d`
+   │  │  │     │     └─ range: [78, 79)
+   │  │  │     └─ range: [73, 79)
+   │  │  └─ range: [63, 79)
+   │  └─ range: [63, 80)
+   ├─ Expression;
+   │  ├─ Binary: `Bool`
+   │  │  ├─ operator: `!=`
+   │  │  ├─ lhs
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `a`
+   │  │  │     └─ range: [85, 86)
+   │  │  ├─ rhs
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `b`
+   │  │  │     └─ range: [90, 91)
+   │  │  └─ range: [85, 91)
+   │  └─ range: [85, 92)
+   └─ range: [57, 94)

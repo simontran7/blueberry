@@ -1,0 +1,13 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+expression: out
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/literals.bb
+---
+E0411 247: literal out of range for `I32`
+E0411 276: literal out of range for `I32`
+E0411 306: literal out of range for `U32`
+E0411 337: literal out of range for `I32`
+E0411 366: literal out of range for `U64`
+E0411 427: literal out of range for `U64`
+E0411 483: literal out of range for `I32`
+E0411 544: literal out of range for `I64`

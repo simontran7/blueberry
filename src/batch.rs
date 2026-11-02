@@ -1,2 +1,2 @@
-mod diagnostic_render;
+mod diagnostic_reporter;
 pub(crate) mod driver;

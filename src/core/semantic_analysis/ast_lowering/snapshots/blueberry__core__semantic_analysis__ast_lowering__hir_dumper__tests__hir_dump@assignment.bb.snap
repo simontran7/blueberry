@@ -1,0 +1,27 @@
+---
+source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/syntactic_analysis/snapshot_inputs/assignment.bb
+---
+function main()
+└─ Block: `()`
+   ├─ Expression;
+   │  ├─ Assignment: `()`
+   │  │  ├─ target
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `a`
+   │  │  │     └─ range: [18, 19)
+   │  │  ├─ value
+   │  │  │  └─ Assignment: `()`
+   │  │  │     ├─ target
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `b`
+   │  │  │     │     └─ range: [22, 23)
+   │  │  │     ├─ value
+   │  │  │     │  └─ Path: `{error}`
+   │  │  │     │     ├─ name: `c`
+   │  │  │     │     └─ range: [26, 27)
+   │  │  │     └─ range: [22, 27)
+   │  │  └─ range: [18, 27)
+   │  └─ range: [18, 28)
+   └─ range: [12, 30)

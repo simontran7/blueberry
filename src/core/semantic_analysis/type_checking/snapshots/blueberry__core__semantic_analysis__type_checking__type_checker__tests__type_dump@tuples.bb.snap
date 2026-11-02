@@ -1,159 +1,425 @@
 ---
 source: src/core/semantic_analysis/type_checking/type_checker.rs
-expression: "HirBodyDumper::dump_file(&db, file, DumpTypes::Include)"
+expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/tuples.bb
 ---
 function swap(pair: (I32, Bool)) -> (Bool, I32)
-└─ Block 44..68: (Bool, I32)
-   └─ tail: Tuple 50..66: (Bool, I32)
-      ├─ Field 1 51..57: Bool
-      │  └─ Path pair 51..55: (I32, Bool)
-      └─ Field 0 59..65: I32
-         └─ Path pair 59..63: (I32, Bool)
+└─ Block: `(Bool, I32)`
+   ├─ tail
+   │  └─ Tuple: `(Bool, I32)`
+   │     ├─ Field: `Bool`
+   │     │  ├─ name: `1`
+   │     │  ├─ receiver
+   │     │  │  └─ Path: `(I32, Bool)`
+   │     │  │     ├─ name: `pair`
+   │     │  │     └─ range: [51, 55)
+   │     │  └─ range: [51, 57)
+   │     ├─ Field: `I32`
+   │     │  ├─ name: `0`
+   │     │  ├─ receiver
+   │     │  │  └─ Path: `(I32, Bool)`
+   │     │  │     ├─ name: `pair`
+   │     │  │     └─ range: [59, 63)
+   │     │  └─ range: [59, 65)
+   │     └─ range: [50, 66)
+   └─ range: [44, 68)
 
 function construction()
-└─ Block 90..280: ()
-   ├─ Let empty: ()
-   │  ├─ type: ()
-   │  └─ initializer: Tuple 112..114: ()
-   ├─ Let one: (I32,)
-   │  └─ initializer: Tuple 130..134: (I32,)
-   │     └─ Integer 1 131..132: I32
-   ├─ Let inferred: (I32, Bool)
-   │  └─ initializer: Tuple 155..164: (I32, Bool)
-   │     ├─ Integer 1 156..157: I32
-   │     └─ Boolean true 159..163: Bool
-   ├─ Let expected: (U64, (Bool, I64))
-   │  ├─ type: (U64, (Bool, I64))
-   │  └─ initializer: Tuple 205..219: (U64, (Bool, I64))
-   │     ├─ Integer 1 206..207: U64
-   │     └─ Tuple 209..218: (Bool, I64)
-   │        ├─ Boolean true 210..214: Bool
-   │        └─ Integer 2 216..217: I64
-   ├─ Let grouped: I32
-   │  ├─ type: I32
-   │  └─ initializer: Integer 1 246..247: I32
-   └─ Let first: I64
-      └─ initializer: Field 1 265..277: I64
-         └─ Field 1 265..275: (Bool, I64)
-            └─ Path expected 265..273: (U64, (Bool, I64))
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `empty`
+   │  │  ├─ type: `()`
+   │  │  └─ range: [100, 105)
+   │  ├─ annotation: `()`
+   │  │  └─ range: [107, 109)
+   │  ├─ initializer
+   │  │  └─ Tuple: `()`
+   │  │     └─ range: [112, 114)
+   │  └─ range: [96, 115)
+   ├─ Let
+   │  ├─ name: `one`
+   │  │  ├─ type: `(I32,)`
+   │  │  └─ range: [124, 127)
+   │  ├─ initializer
+   │  │  └─ Tuple: `(I32,)`
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [131, 132)
+   │  │     └─ range: [130, 134)
+   │  └─ range: [120, 135)
+   ├─ Let
+   │  ├─ name: `inferred`
+   │  │  ├─ type: `(I32, Bool)`
+   │  │  └─ range: [144, 152)
+   │  ├─ initializer
+   │  │  └─ Tuple: `(I32, Bool)`
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [156, 157)
+   │  │     ├─ Boolean: `Bool`
+   │  │     │  ├─ value: `true`
+   │  │     │  └─ range: [159, 163)
+   │  │     └─ range: [155, 164)
+   │  └─ range: [140, 165)
+   ├─ Let
+   │  ├─ name: `expected`
+   │  │  ├─ type: `(U64, (Bool, I64))`
+   │  │  └─ range: [174, 182)
+   │  ├─ annotation: `(U64, (Bool, I64))`
+   │  │  └─ range: [184, 202)
+   │  ├─ initializer
+   │  │  └─ Tuple: `(U64, (Bool, I64))`
+   │  │     ├─ Integer: `U64`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [206, 207)
+   │  │     ├─ Tuple: `(Bool, I64)`
+   │  │     │  ├─ Boolean: `Bool`
+   │  │     │  │  ├─ value: `true`
+   │  │     │  │  └─ range: [210, 214)
+   │  │     │  ├─ Integer: `I64`
+   │  │     │  │  ├─ value: `2`
+   │  │     │  │  └─ range: [216, 217)
+   │  │     │  └─ range: [209, 218)
+   │  │     └─ range: [205, 219)
+   │  └─ range: [170, 220)
+   ├─ Let
+   │  ├─ name: `grouped`
+   │  │  ├─ type: `I32`
+   │  │  └─ range: [229, 236)
+   │  ├─ annotation: `I32`
+   │  │  └─ range: [239, 242)
+   │  ├─ initializer
+   │  │  └─ Integer: `I32`
+   │  │     ├─ value: `1`
+   │  │     └─ range: [246, 247)
+   │  └─ range: [225, 248)
+   ├─ Let
+   │  ├─ name: `first`
+   │  │  ├─ type: `I64`
+   │  │  └─ range: [257, 262)
+   │  ├─ initializer
+   │  │  └─ Field: `I64`
+   │  │     ├─ name: `1`
+   │  │     ├─ receiver
+   │  │     │  └─ Field: `(Bool, I64)`
+   │  │     │     ├─ name: `1`
+   │  │     │     ├─ receiver
+   │  │     │     │  └─ Path: `(U64, (Bool, I64))`
+   │  │     │     │     ├─ name: `expected`
+   │  │     │     │     └─ range: [265, 273)
+   │  │     │     └─ range: [265, 275)
+   │  │     └─ range: [265, 277)
+   │  └─ range: [253, 278)
+   └─ range: [90, 280)
 
 function assignment()
-└─ Block 300..394: ()
-   ├─ Let mut point: (I32, (I32, I32))
-   │  └─ initializer: Tuple 322..333: (I32, (I32, I32))
-   │     ├─ Integer 1 323..324: I32
-   │     └─ Tuple 326..332: (I32, I32)
-   │        ├─ Integer 2 327..328: I32
-   │        └─ Integer 3 330..331: I32
-   ├─ Expression ;
-   │  └─ Assignment 339..350: ()
-   │     ├─ Field 0 339..346: I32
-   │     │  └─ Path point 339..344: (I32, (I32, I32))
-   │     └─ Integer 4 349..350: I32
-   ├─ Expression ;
-   │  └─ Assignment 356..369: ()
-   │     ├─ Field 0 356..365: I32
-   │     │  └─ Field 1 356..363: (I32, I32)
-   │     │     └─ Path point 356..361: (I32, (I32, I32))
-   │     └─ Integer 5 368..369: I32
-   └─ Expression ;
-      └─ Assignment 375..391: ()
-         ├─ Field 1 375..382: (I32, I32)
-         │  └─ Path point 375..380: (I32, (I32, I32))
-         └─ Tuple 385..391: (I32, I32)
-            ├─ Integer 6 386..387: I32
-            └─ Integer 7 389..390: I32
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `point`
+   │  │  ├─ type: `(I32, (I32, I32))`
+   │  │  ├─ mutable: true
+   │  │  └─ range: [314, 319)
+   │  ├─ initializer
+   │  │  └─ Tuple: `(I32, (I32, I32))`
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [323, 324)
+   │  │     ├─ Tuple: `(I32, I32)`
+   │  │     │  ├─ Integer: `I32`
+   │  │     │  │  ├─ value: `2`
+   │  │     │  │  └─ range: [327, 328)
+   │  │     │  ├─ Integer: `I32`
+   │  │     │  │  ├─ value: `3`
+   │  │     │  │  └─ range: [330, 331)
+   │  │     │  └─ range: [326, 332)
+   │  │     └─ range: [322, 333)
+   │  └─ range: [306, 334)
+   ├─ Expression;
+   │  ├─ Assignment: `()`
+   │  │  ├─ target
+   │  │  │  └─ Field: `I32`
+   │  │  │     ├─ name: `0`
+   │  │  │     ├─ receiver
+   │  │  │     │  └─ Path: `(I32, (I32, I32))`
+   │  │  │     │     ├─ name: `point`
+   │  │  │     │     └─ range: [339, 344)
+   │  │  │     └─ range: [339, 346)
+   │  │  ├─ value
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `4`
+   │  │  │     └─ range: [349, 350)
+   │  │  └─ range: [339, 350)
+   │  └─ range: [339, 351)
+   ├─ Expression;
+   │  ├─ Assignment: `()`
+   │  │  ├─ target
+   │  │  │  └─ Field: `I32`
+   │  │  │     ├─ name: `0`
+   │  │  │     ├─ receiver
+   │  │  │     │  └─ Field: `(I32, I32)`
+   │  │  │     │     ├─ name: `1`
+   │  │  │     │     ├─ receiver
+   │  │  │     │     │  └─ Path: `(I32, (I32, I32))`
+   │  │  │     │     │     ├─ name: `point`
+   │  │  │     │     │     └─ range: [356, 361)
+   │  │  │     │     └─ range: [356, 363)
+   │  │  │     └─ range: [356, 365)
+   │  │  ├─ value
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `5`
+   │  │  │     └─ range: [368, 369)
+   │  │  └─ range: [356, 369)
+   │  └─ range: [356, 370)
+   ├─ Expression;
+   │  ├─ Assignment: `()`
+   │  │  ├─ target
+   │  │  │  └─ Field: `(I32, I32)`
+   │  │  │     ├─ name: `1`
+   │  │  │     ├─ receiver
+   │  │  │     │  └─ Path: `(I32, (I32, I32))`
+   │  │  │     │     ├─ name: `point`
+   │  │  │     │     └─ range: [375, 380)
+   │  │  │     └─ range: [375, 382)
+   │  │  ├─ value
+   │  │  │  └─ Tuple: `(I32, I32)`
+   │  │  │     ├─ Integer: `I32`
+   │  │  │     │  ├─ value: `6`
+   │  │  │     │  └─ range: [386, 387)
+   │  │  │     ├─ Integer: `I32`
+   │  │  │     │  ├─ value: `7`
+   │  │  │     │  └─ range: [389, 390)
+   │  │  │     └─ range: [385, 391)
+   │  │  └─ range: [375, 391)
+   │  └─ range: [375, 392)
+   └─ range: [300, 394)
 
 function diverging() -> (I32, I32)
-└─ Block 427..453: (I32, I32)
-   └─ tail: Tuple 433..451: (I32, I32)
-      ├─ Return 434..447: Bottom
-      │  └─ Tuple 441..447: (I32, I32)
-      │     ├─ Integer 1 442..443: I32
-      │     └─ Integer 2 445..446: I32
-      └─ Integer 3 449..450: I32
+└─ Block: `(I32, I32)`
+   ├─ tail
+   │  └─ Tuple: `(I32, I32)`
+   │     ├─ Return: `Bottom`
+   │     │  ├─ Tuple: `(I32, I32)`
+   │     │  │  ├─ Integer: `I32`
+   │     │  │  │  ├─ value: `1`
+   │     │  │  │  └─ range: [442, 443)
+   │     │  │  ├─ Integer: `I32`
+   │     │  │  │  ├─ value: `2`
+   │     │  │  │  └─ range: [445, 446)
+   │     │  │  └─ range: [441, 447)
+   │     │  └─ range: [434, 447)
+   │     ├─ Integer: `I32`
+   │     │  ├─ value: `3`
+   │     │  └─ range: [449, 450)
+   │     └─ range: [433, 451)
+   └─ range: [427, 453)
 
 function errors(pair: (I32, Bool), n: I32)
-└─ Block 494..782: ()
-   ├─ Let a: (I32, Bool)
-   │  ├─ type: (I32, Bool)
-   │  └─ initializer: Tuple 521..530: (I32, Bool)
-   │     ├─ Boolean true 522..526: Bool
-   │     └─ Integer 1 528..529: I32
-   ├─ Let b: (I32, I32)
-   │  ├─ type: (I32, I32)
-   │  └─ initializer: Tuple 556..565: (I32, I32, I32)
-   │     ├─ Integer 1 557..558: I32
-   │     ├─ Integer 2 560..561: I32
-   │     └─ Integer 3 563..564: I32
-   ├─ Let c: {error}
-   │  └─ initializer: Field 2 579..585: {error}
-   │     └─ Path pair 579..583: (I32, Bool)
-   ├─ Let d: {error}
-   │  └─ initializer: Field 01 599..606: {error}
-   │     └─ Path pair 599..603: (I32, Bool)
-   ├─ Let e: {error}
-   │  └─ initializer: Field name 620..629: {error}
-   │     └─ Path pair 620..624: (I32, Bool)
-   ├─ Let f: {error}
-   │  └─ initializer: Field 0 643..646: {error}
-   │     └─ Path n 643..644: I32
-   ├─ Let g: {error}
-   │  └─ initializer: Field 0 660..663: {error}
-   │     └─ Integer 1 660..661: I32
-   ├─ Let h: {error}
-   │  └─ initializer: Field 0 677..683: {error}
-   │     └─ Path swap 677..681: ((I32, Bool)) -> (Bool, I32)
-   ├─ Let i: (I32, {error})
-   │  ├─ type: (I32, Foo)
-   │  └─ initializer: Tuple 709..715: (I32, {error})
-   │     ├─ Integer 1 710..711: I32
-   │     └─ Integer 2 713..714: {error}
-   ├─ Let j: ({error}, I32)
-   │  ├─ type: (shapes::Point, I32)
-   │  └─ initializer: Tuple 751..757: ({error}, I32)
-   │     ├─ Integer 1 752..753: {error}
-   │     └─ Integer 2 755..756: I32
-   └─ Expression ;
-      └─ Assignment 763..779: ()
-         ├─ Field 0 763..775: Bool
-         │  └─ Call 763..773: (Bool, I32)
-         │     ├─ callee: Path swap 763..767: ((I32, Bool)) -> (Bool, I32)
-         │     └─ argument: Path pair 768..772: (I32, Bool)
-         └─ Integer 1 778..779: I32
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `a`
+   │  │  ├─ type: `(I32, Bool)`
+   │  │  └─ range: [504, 505)
+   │  ├─ annotation: `(I32, Bool)`
+   │  │  └─ range: [507, 518)
+   │  ├─ initializer
+   │  │  └─ Tuple: `(I32, Bool)`
+   │  │     ├─ Boolean: `Bool`
+   │  │     │  ├─ value: `true`
+   │  │     │  └─ range: [522, 526)
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [528, 529)
+   │  │     └─ range: [521, 530)
+   │  └─ range: [500, 531)
+   ├─ Let
+   │  ├─ name: `b`
+   │  │  ├─ type: `(I32, I32)`
+   │  │  └─ range: [540, 541)
+   │  ├─ annotation: `(I32, I32)`
+   │  │  └─ range: [543, 553)
+   │  ├─ initializer
+   │  │  └─ Tuple: `(I32, I32, I32)`
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [557, 558)
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `2`
+   │  │     │  └─ range: [560, 561)
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `3`
+   │  │     │  └─ range: [563, 564)
+   │  │     └─ range: [556, 565)
+   │  └─ range: [536, 566)
+   ├─ Let
+   │  ├─ name: `c`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [575, 576)
+   │  ├─ initializer
+   │  │  └─ Field: `{error}`
+   │  │     ├─ name: `2`
+   │  │     ├─ receiver
+   │  │     │  └─ Path: `(I32, Bool)`
+   │  │     │     ├─ name: `pair`
+   │  │     │     └─ range: [579, 583)
+   │  │     └─ range: [579, 585)
+   │  └─ range: [571, 586)
+   ├─ Let
+   │  ├─ name: `d`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [595, 596)
+   │  ├─ initializer
+   │  │  └─ Field: `{error}`
+   │  │     ├─ name: `01`
+   │  │     ├─ receiver
+   │  │     │  └─ Path: `(I32, Bool)`
+   │  │     │     ├─ name: `pair`
+   │  │     │     └─ range: [599, 603)
+   │  │     └─ range: [599, 606)
+   │  └─ range: [591, 607)
+   ├─ Let
+   │  ├─ name: `e`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [616, 617)
+   │  ├─ initializer
+   │  │  └─ Field: `{error}`
+   │  │     ├─ name: `name`
+   │  │     ├─ receiver
+   │  │     │  └─ Path: `(I32, Bool)`
+   │  │     │     ├─ name: `pair`
+   │  │     │     └─ range: [620, 624)
+   │  │     └─ range: [620, 629)
+   │  └─ range: [612, 630)
+   ├─ Let
+   │  ├─ name: `f`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [639, 640)
+   │  ├─ initializer
+   │  │  └─ Field: `{error}`
+   │  │     ├─ name: `0`
+   │  │     ├─ receiver
+   │  │     │  └─ Path: `I32`
+   │  │     │     ├─ name: `n`
+   │  │     │     └─ range: [643, 644)
+   │  │     └─ range: [643, 646)
+   │  └─ range: [635, 647)
+   ├─ Let
+   │  ├─ name: `g`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [656, 657)
+   │  ├─ initializer
+   │  │  └─ Field: `{error}`
+   │  │     ├─ name: `0`
+   │  │     ├─ receiver
+   │  │     │  └─ Integer: `I32`
+   │  │     │     ├─ value: `1`
+   │  │     │     └─ range: [660, 661)
+   │  │     └─ range: [660, 663)
+   │  └─ range: [652, 664)
+   ├─ Let
+   │  ├─ name: `h`
+   │  │  ├─ type: `{error}`
+   │  │  └─ range: [673, 674)
+   │  ├─ initializer
+   │  │  └─ Field: `{error}`
+   │  │     ├─ name: `0`
+   │  │     ├─ receiver
+   │  │     │  └─ Path: `((I32, Bool)) -> (Bool, I32)`
+   │  │     │     ├─ name: `swap`
+   │  │     │     └─ range: [677, 681)
+   │  │     └─ range: [677, 683)
+   │  └─ range: [669, 684)
+   ├─ Let
+   │  ├─ name: `i`
+   │  │  ├─ type: `(I32, {error})`
+   │  │  └─ range: [693, 694)
+   │  ├─ annotation: `(I32, Foo)`
+   │  │  └─ range: [696, 706)
+   │  ├─ initializer
+   │  │  └─ Tuple: `(I32, {error})`
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [710, 711)
+   │  │     ├─ Integer: `{error}`
+   │  │     │  ├─ value: `2`
+   │  │     │  └─ range: [713, 714)
+   │  │     └─ range: [709, 715)
+   │  └─ range: [689, 716)
+   ├─ Let
+   │  ├─ name: `j`
+   │  │  ├─ type: `({error}, I32)`
+   │  │  └─ range: [725, 726)
+   │  ├─ annotation: `(shapes::Point, I32)`
+   │  │  └─ range: [728, 748)
+   │  ├─ initializer
+   │  │  └─ Tuple: `({error}, I32)`
+   │  │     ├─ Integer: `{error}`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [752, 753)
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `2`
+   │  │     │  └─ range: [755, 756)
+   │  │     └─ range: [751, 757)
+   │  └─ range: [721, 758)
+   ├─ Expression;
+   │  ├─ Assignment: `()`
+   │  │  ├─ target
+   │  │  │  └─ Field: `Bool`
+   │  │  │     ├─ name: `0`
+   │  │  │     ├─ receiver
+   │  │  │     │  └─ Call: `(Bool, I32)`
+   │  │  │     │     ├─ callee
+   │  │  │     │     │  └─ Path: `((I32, Bool)) -> (Bool, I32)`
+   │  │  │     │     │     ├─ name: `swap`
+   │  │  │     │     │     └─ range: [763, 767)
+   │  │  │     │     ├─ argument
+   │  │  │     │     │  └─ Path: `(I32, Bool)`
+   │  │  │     │     │     ├─ name: `pair`
+   │  │  │     │     │     └─ range: [768, 772)
+   │  │  │     │     └─ range: [763, 773)
+   │  │  │     └─ range: [763, 775)
+   │  │  ├─ value
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `1`
+   │  │  │     └─ range: [778, 779)
+   │  │  └─ range: [763, 779)
+   │  └─ range: [763, 780)
+   └─ range: [494, 782)
 
 function wrong_lengths()
-└─ Block 805..878: ()
-   ├─ Let a: (U8, Bool)
-   │  ├─ type: (U8, Bool)
-   │  └─ initializer: Tuple 831..847: (Bool, I32, Bool)
-   │     ├─ Boolean true 832..836: Bool
-   │     ├─ Integer 1 838..839: I32
-   │     └─ Boolean false 841..846: Bool
-   └─ Let b: (I32,)
-      ├─ type: (I32,)
-      └─ initializer: Tuple 869..875: (I32, I32)
-         ├─ Integer 1 870..871: I32
-         └─ Integer 2 873..874: I32
-
-diagnostics
-  E0308 522..526 'true': mismatched types (expected `I32`, found `Bool`)
-  E0308 528..529 '1': mismatched types (expected `Bool`, found `{integer}`)
-  E0308 556..565 '(1, 2, 3)': mismatched types (expected a tuple with 2 elements, found one with 3 elements)
-    note: expected tuple `(I32, I32)`, found tuple `({integer}, {integer}, {integer})`
-  E0609 584..585 '2': no field `2` on type `(I32, Bool)` (unknown field)
-  E0609 604..606 '01': no field `01` on type `(I32, Bool)` (unknown field)
-  E0609 625..629 'name': no field `name` on type `(I32, Bool)` (unknown field)
-  E0610 645..646 '0': `I32` is a primitive type and therefore doesn't have fields
-  E0610 662..663 '0': `{integer}` is a primitive type and therefore doesn't have fields
-  E0609 682..683 '0': no field `0` on type `((I32, Bool)) -> (Bool, I32)` (unknown field)
-  E0412 702..705 'Foo': cannot find type `Foo` in this scope (not found in this scope)
-  E0412 729..742 'shapes::Point': cannot find type `shapes::Point` in this scope (not found in this scope)
-  E0070 763..779 'swap(p....0 = 1': invalid left-hand side of assignment
-    763..775 'swap(pair).0': cannot assign to this expression
-  E0308 778..779 '1': mismatched types (expected `Bool`, found `{integer}`)
-  E0308 831..847 '(true,...false)': mismatched types (expected a tuple with 2 elements, found one with 3 elements)
-    note: expected tuple `(U8, Bool)`, found tuple `(Bool, {integer}, Bool)`
-  E0308 869..875 '(1, 2)': mismatched types (expected a tuple with 1 element, found one with 2 elements)
-    note: expected tuple `(I32,)`, found tuple `({integer}, {integer})`
+└─ Block: `()`
+   ├─ Let
+   │  ├─ name: `a`
+   │  │  ├─ type: `(U8, Bool)`
+   │  │  └─ range: [815, 816)
+   │  ├─ annotation: `(U8, Bool)`
+   │  │  └─ range: [818, 828)
+   │  ├─ initializer
+   │  │  └─ Tuple: `(Bool, I32, Bool)`
+   │  │     ├─ Boolean: `Bool`
+   │  │     │  ├─ value: `true`
+   │  │     │  └─ range: [832, 836)
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [838, 839)
+   │  │     ├─ Boolean: `Bool`
+   │  │     │  ├─ value: `false`
+   │  │     │  └─ range: [841, 846)
+   │  │     └─ range: [831, 847)
+   │  └─ range: [811, 848)
+   ├─ Let
+   │  ├─ name: `b`
+   │  │  ├─ type: `(I32,)`
+   │  │  └─ range: [857, 858)
+   │  ├─ annotation: `(I32,)`
+   │  │  └─ range: [860, 866)
+   │  ├─ initializer
+   │  │  └─ Tuple: `(I32, I32)`
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `1`
+   │  │     │  └─ range: [870, 871)
+   │  │     ├─ Integer: `I32`
+   │  │     │  ├─ value: `2`
+   │  │     │  └─ range: [873, 874)
+   │  │     └─ range: [869, 875)
+   │  └─ range: [853, 876)
+   └─ range: [805, 878)
