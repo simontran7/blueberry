@@ -1,5 +1,5 @@
-use crate::core::mir_construction::cfg_builder::CfgBuilder;
-use crate::core::mir_construction::mir::{BlockHandle, Cfg, MirBody, Signature, ValueHandle};
+use crate::core::mir_construction::mir::{BlockHandle, MirBody, ValueHandle};
+use crate::core::mir_construction::mir_body_builder::MirBodyBuilder;
 use crate::core::semantic_analysis::ast_lowering::nodes::{
     self, ExpressionHandle, LocalBindingHandle, StatementHandle,
 };
@@ -11,7 +11,7 @@ pub(crate) struct HirLowerer<'a, 'db> {
     db: &'db dyn crate::Db,
     body: &'a nodes::Body<'db>,
     semantics: &'a BodySemantics<'db>,
-    cfg: CfgBuilder<'db>,
+    builder: MirBodyBuilder<'db>,
     loop_frames: Vec<LoopFrame>,
 }
 
@@ -31,66 +31,35 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
             db,
             body,
             semantics,
-            cfg: CfgBuilder::new(),
+            builder: MirBodyBuilder::new(),
             loop_frames: Vec::new(),
         }
     }
 
-    pub(crate) fn lower_function(self, signature_type: Ty<'db>) -> MirBody<'db> {
-        let TyKind::Function {
-            parameters,
-            r#return,
-        } = signature_type.kind(self.db)
-        else {
-            unreachable!("a function's signature type is always a function type");
-        };
-        let signature = Signature {
-            parameter_types: parameters
-                .iter()
-                .copied()
-                .filter(|&ty| !ty.is_zero_sized(self.db))
-                .collect(),
-            return_type: *r#return,
-        };
-        let cfg = self.lower_body();
-        MirBody { signature, cfg }
-    }
-
-    pub(crate) fn lower_constant(self, declared_type: Ty<'db>) -> MirBody<'db> {
-        let signature = Signature {
-            parameter_types: Box::new([]),
-            return_type: declared_type,
-        };
-        let cfg = self.lower_body();
-        MirBody { signature, cfg }
-    }
-
-    fn lower_body(mut self) -> Cfg<'db> {
+    pub(crate) fn lower_body(mut self) -> MirBody<'db> {
         let body = self.body;
-        let entry_block_handle = self.cfg.create_block();
-        self.cfg.add_block(entry_block_handle);
-        self.cfg.seal_block(entry_block_handle);
+        let entry_block_handle = self.builder.create_block();
+        self.builder.add_block(entry_block_handle);
+        self.builder.seal_block(entry_block_handle);
 
         for &binding_handle in body.parameters() {
             let ty = self.semantics.local_binding_type(binding_handle);
             if ty.is_zero_sized(self.db) {
                 continue;
             }
-            let lowered_value_handle = self.cfg.append_block_parameter(entry_block_handle, ty);
-            self.cfg
-                .write_variable(binding_handle, entry_block_handle, lowered_value_handle);
+            self.builder.declare_variable(binding_handle, ty);
+            let lowered_value_handle = self.builder.append_block_parameter(entry_block_handle, ty);
+            self.builder
+                .write_variable(binding_handle, lowered_value_handle);
         }
 
         let tail_value_handle = self.lower_expression(body.root());
 
-        if !self.cfg.is_filled_here() {
-            match tail_value_handle {
-                Some(lowered_value_handle) => self.cfg.emit_return(&[lowered_value_handle]),
-                None => self.cfg.emit_return(&[]),
-            };
+        if !self.builder.is_filled() {
+            self.builder.emit_return(tail_value_handle.as_slice());
         }
 
-        self.cfg.finish()
+        self.builder.finish()
     }
 
     fn lower_statement(&mut self, statement_handle: StatementHandle) {
@@ -105,6 +74,8 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
                 initializer_handle,
                 ..
             } => {
+                let ty = self.semantics.local_binding_type(*name_handle);
+                self.builder.declare_variable(*name_handle, ty);
                 let lowered_value_handle = self.lower_expression(*initializer_handle);
                 self.write_local(*name_handle, lowered_value_handle);
             }
@@ -132,9 +103,11 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
                 name.unwrap().as_tuple_index(self.db).unwrap(),
                 ty,
             ),
-            nodes::Expression::Boolean(value) => Some(self.cfg.emit_boolean_literal(*value, ty)),
+            nodes::Expression::Boolean(value) => {
+                Some(self.builder.emit_boolean_literal(*value, ty))
+            }
             nodes::Expression::Integer { magnitude } => {
-                Some(self.cfg.emit_integer_literal(ty, magnitude.unwrap()))
+                Some(self.builder.emit_integer_literal(magnitude.unwrap(), ty))
             }
             nodes::Expression::UnaryOperation {
                 operator,
@@ -191,7 +164,7 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         let mut element_value_handles = Vec::with_capacity(element_handles.len());
         for &element_handle in element_handles {
             let element_value_handle = self.lower_expression(element_handle);
-            if self.cfg.is_filled_here() {
+            if self.builder.is_filled() {
                 return None;
             }
             element_value_handles.extend(element_value_handle);
@@ -199,7 +172,7 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         if ty.is_zero_sized(self.db) {
             return None;
         }
-        Some(self.cfg.emit_tuple(&element_value_handles, ty))
+        Some(self.builder.emit_tuple(&element_value_handles, ty))
     }
 
     fn lower_field(
@@ -209,11 +182,11 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         ty: Ty<'db>,
     ) -> Option<ValueHandle> {
         let receiver_value_handle = self.lower_expression(receiver_handle);
-        if self.cfg.is_filled_here() || ty.is_zero_sized(self.db) {
+        if self.builder.is_filled() || ty.is_zero_sized(self.db) {
             return None;
         }
         Some(
-            self.cfg
+            self.builder
                 .emit_extract_field(receiver_value_handle.unwrap(), index, ty),
         )
     }
@@ -225,7 +198,7 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         ty: Ty<'db>,
     ) -> Option<ValueHandle> {
         let operand_value_handle = self.lower_expression(operand_handle)?;
-        Some(self.cfg.emit_unary(operator, operand_value_handle, ty))
+        Some(self.builder.emit_unary(operator, operand_value_handle, ty))
     }
 
     fn lower_binary_operation(
@@ -241,18 +214,18 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
             }
             _ => {
                 let lhs_value_handle = self.lower_expression(lhs_handle);
-                if self.cfg.is_filled_here() {
+                if self.builder.is_filled() {
                     return None;
                 }
                 let rhs_value_handle = self.lower_expression(rhs_handle);
-                if self.cfg.is_filled_here() {
+                if self.builder.is_filled() {
                     return None;
                 }
                 if let (Some(lhs_value_handle), Some(rhs_value_handle)) =
                     (lhs_value_handle, rhs_value_handle)
                 {
                     Some(
-                        self.cfg
+                        self.builder
                             .emit_binary(operator, lhs_value_handle, rhs_value_handle, ty),
                     )
                 } else {
@@ -262,7 +235,7 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
                             | nodes::BinaryOperator::Le
                             | nodes::BinaryOperator::Ge
                     );
-                    Some(self.cfg.emit_boolean_literal(value, ty))
+                    Some(self.builder.emit_boolean_literal(value, ty))
                 }
             }
         }
@@ -278,16 +251,17 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
                 if ty.is_zero_sized(self.db) {
                     return None;
                 }
-                let block = self.cfg.current_block().unwrap();
-                Some(self.cfg.read_variable(binding_handle, ty, block))
+                Some(self.builder.read_variable(binding_handle))
             }
             Resolution::Constant(constant) => {
                 if ty.is_zero_sized(self.db) {
                     return None;
                 }
-                Some(self.cfg.emit_constant(constant, ty))
+                Some(self.builder.emit_constant(constant, ty))
             }
-            Resolution::Function(function) => Some(self.cfg.emit_function_address(function, ty)),
+            Resolution::Function(function) => {
+                Some(self.builder.emit_function_address(function, ty))
+            }
             Resolution::Module(_) => {
                 unreachable!("semantic analysis already rejects modules used as values")
             }
@@ -321,14 +295,13 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
             );
         };
         let lowered_value_handle = self.lower_expression(value_handle);
-        if self.cfg.is_filled_here() {
+        if self.builder.is_filled() {
             return None;
         }
         let lowered_value_handle = lowered_value_handle?;
 
         let base_ty = self.semantics.expression_type(base_handle);
-        let block = self.cfg.current_block().unwrap();
-        let base_value_handle = self.cfg.read_variable(binding_handle, base_ty, block);
+        let base_value_handle = self.builder.read_variable(binding_handle);
         let new_base_handle =
             self.insert_field(base_value_handle, base_ty, &indices, lowered_value_handle);
         self.write_local(binding_handle, Some(new_base_handle));
@@ -352,21 +325,20 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         let element_value_handle = if rest.is_empty() {
             lowered_value_handle
         } else {
-            let element_value_handle = self.cfg.emit_extract_field(tuple_handle, index, element_ty);
+            let element_value_handle =
+                self.builder
+                    .emit_extract_field(tuple_handle, index, element_ty);
             self.insert_field(element_value_handle, element_ty, rest, lowered_value_handle)
         };
-        self.cfg
+        self.builder
             .emit_insert_field(tuple_handle, element_value_handle, index, tuple_ty)
     }
 
     fn lower_return(&mut self, value_handle: Option<ExpressionHandle>) -> Option<ValueHandle> {
         let lowered_value_handle =
             value_handle.and_then(|value_handle| self.lower_expression(value_handle));
-        if !self.cfg.is_filled_here() {
-            match lowered_value_handle {
-                Some(lowered_value_handle) => self.cfg.emit_return(&[lowered_value_handle]),
-                None => self.cfg.emit_return(&[]),
-            };
+        if !self.builder.is_filled() {
+            self.builder.emit_return(lowered_value_handle.as_slice());
         }
         None
     }
@@ -393,39 +365,39 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         let mut operand_value_handles = Vec::new();
         if function.is_none() {
             let callee_value_handle = self.lower_expression(callee_handle);
-            if self.cfg.is_filled_here() {
+            if self.builder.is_filled() {
                 return None;
             }
             operand_value_handles.push(callee_value_handle.unwrap());
         }
         for &argument_handle in argument_handles {
             let argument_value_handle = self.lower_expression(argument_handle);
-            if self.cfg.is_filled_here() {
+            if self.builder.is_filled() {
                 return None;
             }
             operand_value_handles.extend(argument_value_handle);
         }
 
-        let result_types = if ty.is_zero_sized(self.db) || ty.is_bottom(self.db) {
-            Vec::new()
+        let result_type = if ty.is_zero_sized(self.db) || ty.is_bottom(self.db) {
+            None
         } else {
-            vec![ty]
+            Some(ty)
         };
-        let call_handle = match function {
+        let result_handle = match function {
             Some(function) => self
-                .cfg
-                .emit_call(function, &operand_value_handles, &result_types),
+                .builder
+                .emit_call(function, &operand_value_handles, result_type),
             None => self
-                .cfg
-                .emit_call_indirect(&operand_value_handles, &result_types),
+                .builder
+                .emit_call_indirect(&operand_value_handles, result_type),
         };
 
         if ty.is_bottom(self.db) {
-            self.cfg.emit_unreachable();
+            self.builder.emit_unreachable();
             return None;
         }
 
-        self.cfg.first_result(call_handle)
+        result_handle
     }
 
     fn lower_block(
@@ -435,7 +407,7 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
     ) -> Option<ValueHandle> {
         for &statement_handle in statement_handles {
             self.lower_statement(statement_handle);
-            if self.cfg.is_filled_here() {
+            if self.builder.is_filled() {
                 return None;
             }
         }
@@ -467,20 +439,20 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         ty: Ty<'db>,
     ) -> Option<ValueHandle> {
         let condition_value_handle = self.lower_expression(condition_handle)?;
-        if self.cfg.is_filled_here() {
+        if self.builder.is_filled() {
             return None;
         }
 
         let produces_value = !ty.is_zero_sized(self.db) && !ty.is_bottom(self.db);
 
-        let then_block_handle = self.cfg.create_block();
-        let else_block_handle = else_branch_handle.map(|_| self.cfg.create_block());
-        let merge_block_handle = self.cfg.create_block();
+        let then_block_handle = self.builder.create_block();
+        let else_block_handle = else_branch_handle.map(|_| self.builder.create_block());
+        let merge_block_handle = self.builder.create_block();
 
         let block_parameter_handle =
-            produces_value.then(|| self.cfg.append_block_parameter(merge_block_handle, ty));
+            produces_value.then(|| self.builder.append_block_parameter(merge_block_handle, ty));
 
-        self.cfg.emit_conditional_branch(
+        self.builder.emit_conditional_branch(
             condition_value_handle,
             then_block_handle,
             &[],
@@ -488,18 +460,18 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
             &[],
         );
 
-        self.cfg.add_block(then_block_handle);
-        self.cfg.seal_block(then_block_handle);
+        self.builder.add_block(then_block_handle);
+        self.builder.seal_block(then_block_handle);
 
         let then_value_handle = self.lower_expression(then_branch_handle);
 
         let mut merge_has_predecessor = false;
-        if !self.cfg.is_filled_here() {
+        if !self.builder.is_filled() {
             let block_argument_handles = match then_value_handle {
                 Some(then_value_handle) if produces_value => vec![then_value_handle],
                 _ => vec![],
             };
-            self.cfg
+            self.builder
                 .emit_jump(merge_block_handle, &block_argument_handles);
             merge_has_predecessor = true;
         }
@@ -507,17 +479,17 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         if let (Some(else_block_handle), Some(else_branch_handle)) =
             (else_block_handle, else_branch_handle)
         {
-            self.cfg.add_block(else_block_handle);
-            self.cfg.seal_block(else_block_handle);
+            self.builder.add_block(else_block_handle);
+            self.builder.seal_block(else_block_handle);
 
             let else_value_handle = self.lower_expression(else_branch_handle);
 
-            if !self.cfg.is_filled_here() {
+            if !self.builder.is_filled() {
                 match else_value_handle {
-                    Some(else_value_handle) if produces_value => {
-                        self.cfg.emit_jump(merge_block_handle, &[else_value_handle])
-                    }
-                    _ => self.cfg.emit_jump(merge_block_handle, &[]),
+                    Some(else_value_handle) if produces_value => self
+                        .builder
+                        .emit_jump(merge_block_handle, &[else_value_handle]),
+                    _ => self.builder.emit_jump(merge_block_handle, &[]),
                 };
                 merge_has_predecessor = true;
             }
@@ -530,8 +502,8 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
             return None;
         }
 
-        self.cfg.add_block(merge_block_handle);
-        self.cfg.seal_block(merge_block_handle);
+        self.builder.add_block(merge_block_handle);
+        self.builder.seal_block(merge_block_handle);
 
         block_parameter_handle
     }
@@ -551,18 +523,18 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         ty: Ty<'db>,
     ) -> Option<ValueHandle> {
         let lhs_value_handle = self.lower_expression(lhs_handle)?;
-        if self.cfg.is_filled_here() {
+        if self.builder.is_filled() {
             return None;
         }
 
-        let rhs_block_handle = self.cfg.create_block();
-        let merge_block_handle = self.cfg.create_block();
+        let rhs_block_handle = self.builder.create_block();
+        let merge_block_handle = self.builder.create_block();
 
-        let block_parameter_handle = self.cfg.append_block_parameter(merge_block_handle, ty);
+        let block_parameter_handle = self.builder.append_block_parameter(merge_block_handle, ty);
 
         match operator {
             // `lhs and rhs` desugars to `if lhs { rhs } else { lhs }`
-            nodes::BinaryOperator::And => self.cfg.emit_conditional_branch(
+            nodes::BinaryOperator::And => self.builder.emit_conditional_branch(
                 lhs_value_handle,
                 rhs_block_handle,
                 &[],
@@ -570,7 +542,7 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
                 &[lhs_value_handle],
             ),
             // `lhs or rhs` desugars to `if lhs { lhs } else { rhs }`
-            nodes::BinaryOperator::Or => self.cfg.emit_conditional_branch(
+            nodes::BinaryOperator::Or => self.builder.emit_conditional_branch(
                 lhs_value_handle,
                 merge_block_handle,
                 &[lhs_value_handle],
@@ -580,18 +552,19 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
             _ => unreachable!("short-circuit expressions can only contain `and` or `or` operators"),
         };
 
-        self.cfg.add_block(rhs_block_handle);
-        self.cfg.seal_block(rhs_block_handle);
+        self.builder.add_block(rhs_block_handle);
+        self.builder.seal_block(rhs_block_handle);
 
         let rhs_value_handle = self.lower_expression(rhs_handle);
 
-        if !self.cfg.is_filled_here() {
+        if !self.builder.is_filled() {
             let rhs_value_handle = rhs_value_handle.unwrap();
-            self.cfg.emit_jump(merge_block_handle, &[rhs_value_handle]);
+            self.builder
+                .emit_jump(merge_block_handle, &[rhs_value_handle]);
         }
 
-        self.cfg.add_block(merge_block_handle);
-        self.cfg.seal_block(merge_block_handle);
+        self.builder.add_block(merge_block_handle);
+        self.builder.seal_block(merge_block_handle);
 
         Some(block_parameter_handle)
     }
@@ -607,22 +580,22 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
     //           v                +---+
     //      [exit block]
     fn lower_loop(&mut self, body_handle: ExpressionHandle, ty: Ty<'db>) -> Option<ValueHandle> {
-        let body_block_handle = self.cfg.create_block();
-        let exit_block_handle = self.cfg.create_block();
+        let body_block_handle = self.builder.create_block();
+        let exit_block_handle = self.builder.create_block();
 
         // jump into the body from the preceding block, then switch into the body itself
         // must happen in this order, since emitting the jump moves nothing, so emitting it
         // after switching would append it as body_block_handle's own first instruction (a
         // self-jump) instead of the preceding block's terminator
-        self.cfg.emit_jump(body_block_handle, &[]);
-        self.cfg.add_block(body_block_handle);
+        self.builder.emit_jump(body_block_handle, &[]);
+        self.builder.add_block(body_block_handle);
 
         // do NOT seal body_block_handle here, as the back-edge hasn't been emitted yet
 
         let produces_value = !ty.is_zero_sized(self.db) && !ty.is_bottom(self.db);
 
         let result_parameter_handle =
-            produces_value.then(|| self.cfg.append_block_parameter(exit_block_handle, ty));
+            produces_value.then(|| self.builder.append_block_parameter(exit_block_handle, ty));
 
         self.loop_frames.push(LoopFrame {
             header_handle: body_block_handle,
@@ -633,11 +606,11 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         self.lower_expression(body_handle);
 
         // back-edge (only if the body's end isn't already filled by e.g. a `return`)
-        if !self.cfg.is_filled_here() {
-            self.cfg.emit_jump(body_block_handle, &[]);
+        if !self.builder.is_filled() {
+            self.builder.emit_jump(body_block_handle, &[]);
         }
 
-        self.cfg.seal_block(body_block_handle);
+        self.builder.seal_block(body_block_handle);
 
         let frame = self.loop_frames.pop().unwrap();
 
@@ -645,8 +618,8 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
             return None;
         }
 
-        self.cfg.add_block(exit_block_handle);
-        self.cfg.seal_block(exit_block_handle);
+        self.builder.add_block(exit_block_handle);
+        self.builder.seal_block(exit_block_handle);
 
         result_parameter_handle
     }
@@ -654,7 +627,7 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
     fn lower_break(&mut self, value_handle: Option<ExpressionHandle>) -> Option<ValueHandle> {
         let lowered_value_handle =
             value_handle.and_then(|value_handle| self.lower_expression(value_handle));
-        if self.cfg.is_filled_here() {
+        if self.builder.is_filled() {
             return None;
         }
 
@@ -662,24 +635,20 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         let exit_handle = frame.exit_handle;
         frame.exit_is_branched_to = true;
 
-        let block_argument_handles: &[ValueHandle] = match &lowered_value_handle {
-            Some(lowered_value_handle) => std::slice::from_ref(lowered_value_handle),
-            None => &[],
-        };
-
-        self.cfg.emit_jump(exit_handle, block_argument_handles);
+        self.builder
+            .emit_jump(exit_handle, lowered_value_handle.as_slice());
 
         None
     }
 
     fn lower_continue(&mut self) -> Option<ValueHandle> {
-        if self.cfg.is_filled_here() {
+        if self.builder.is_filled() {
             return None;
         }
 
         let header_handle = self.loop_frames.last().unwrap().header_handle;
 
-        self.cfg.emit_jump(header_handle, &[]);
+        self.builder.emit_jump(header_handle, &[]);
 
         None
     }
@@ -690,11 +659,10 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         lowered_value_handle: Option<ValueHandle>,
     ) {
         if let Some(lowered_value_handle) = lowered_value_handle
-            && !self.cfg.is_filled_here()
+            && !self.builder.is_filled()
         {
-            let block = self.cfg.current_block().unwrap();
-            self.cfg
-                .write_variable(binding_handle, block, lowered_value_handle);
+            self.builder
+                .write_variable(binding_handle, lowered_value_handle);
         }
     }
 }

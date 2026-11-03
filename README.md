@@ -1,10 +1,17 @@
-<div align="center">
-  <img width="170px" src="docs/images/blueberry-logo.svg">
-  <h1>blueberry</h1>
-  <p>simple and expressive programming language</p>
-</div>
+<p align="center">
+  <img src="docs/images/readme-header.svg" width="480" height="168" alt="blueberry">
+</p>
 
-## Building
+<p align="center">simple and expressive programming language</p>
+
+<p align="center">
+  <a href="#install">Install</a> &ensp;·&ensp;
+  <a href="docs/README.md">Documentation</a> 
+</p>
+
+<br>
+
+## Install
 
 ### Requirements
 

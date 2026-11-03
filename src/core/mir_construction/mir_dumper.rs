@@ -1,11 +1,10 @@
 use std::collections::HashMap;
-use std::fmt::Write;
 
 use crate::core::common::handle_collections::Handle;
 use crate::core::mir_construction::mir::{
     BlockHandle, InstructionHandle, InstructionRef, MirBody, ValueHandle,
 };
-use crate::core::mir_construction::mir_of;
+use crate::core::mir_construction::{mir_body_of, mir_signature_of};
 use crate::core::semantic_analysis::all_definitions_of;
 use crate::core::semantic_analysis::name_resolution::definition_list::Definition;
 use crate::core::source_file_key::SourceFileKey;
@@ -21,311 +20,224 @@ impl<'db> MirDumper<'db> {
     }
 
     pub(crate) fn dump(&self) -> String {
-        let mut out = String::new();
+        let mut dump = String::new();
         for definition in all_definitions_of(self.db, self.file) {
-            let body = mir_of(self.db, definition);
-            match body {
-                Some(body) => self.write_body(&mut out, definition, body),
-                None => writeln!(
-                    out,
-                    "{} {} has errors",
-                    keyword(definition),
-                    name(self.db, definition)
-                )
-                .unwrap(),
-            }
-            out.push('\n');
+            dump.push_str(&self.dump_definition(definition));
+            dump.push('\n');
         }
-        out
+        dump
     }
 
-    fn signature_line(&self, definition: Definition<'db>, body: &MirBody<'db>) -> String {
-        let name = name(self.db, definition);
-        let parameters = body
-            .signature
+    fn dump_definition(&self, definition: Definition<'db>) -> String {
+        let keyword = match definition {
+            Definition::Function(_) => "function",
+            Definition::Constant(_) => "constant",
+        };
+        let name = definition.name(self.db).text(self.db);
+        let Some(body) = mir_body_of(self.db, definition) else {
+            return format!("{keyword} {name} has errors\n");
+        };
+        let signature = mir_signature_of(self.db, definition);
+
+        let parameters: Vec<String> = signature
             .parameter_types
             .iter()
-            .map(|&ty| ty.display(self.db).to_string())
-            .collect::<Vec<_>>()
-            .join(", ");
-        let return_type = body.signature.return_type.display(self.db).to_string();
-        format!("{name}({parameters}) -> {return_type}")
-    }
+            .map(|ty| ty.display(self.db).to_string())
+            .collect();
+        let return_type = signature.return_type.display(self.db);
+        let mut dump = format!(
+            "{keyword} {name}({}) -> {return_type} {{\n",
+            parameters.join(", ")
+        );
 
-    fn block_header(
-        &self,
-        out: &mut String,
-        body: &MirBody<'db>,
-        block: BlockHandle,
-        indent: usize,
-    ) {
-        write!(out, "{:1$}Block{2}", "", indent - 4, block.index()).unwrap();
-
-        let parameters = body.cfg.block(block).parameters();
-        if !parameters.is_empty() {
-            let mut rendered = Vec::new();
-            for &parameter in parameters {
-                let ty = body.cfg.value(parameter).ty();
-                rendered.push(format!("v{}: {}", parameter.index(), ty.display(self.db)));
+        // Each alias is printed under the value it stands for. `flush_aliases` has already pointed
+        // every alias at its final value, so there are no chains.
+        let mut aliases: HashMap<ValueHandle, Vec<ValueHandle>> = HashMap::new();
+        for value_handle in body.value_handles() {
+            if let Some(target_handle) = body.value(value_handle).alias_target() {
+                aliases.entry(target_handle).or_default().push(value_handle);
             }
-            write!(out, "({})", rendered.join(", ")).unwrap();
         }
-        writeln!(out, ":").unwrap();
+
+        for (index, &block_handle) in body.block_handles().iter().enumerate() {
+            if index > 0 {
+                dump.push('\n');
+            }
+            dump.push_str(&self.dump_block_header(body, block_handle));
+            for &parameter_handle in body.block(block_handle).parameters() {
+                dump.push_str(&dump_aliases(&mut aliases, parameter_handle));
+            }
+            for &instruction_handle in body.block(block_handle).instructions() {
+                dump.push_str(&format!(
+                    "    {}\n",
+                    self.dump_instruction(body, instruction_handle)
+                ));
+                for &result_handle in body.instruction(instruction_handle).results() {
+                    dump.push_str(&dump_aliases(&mut aliases, result_handle));
+                }
+            }
+        }
+
+        assert!(
+            aliases.is_empty(),
+            "every alias target is a block parameter or an instruction result in the layout"
+        );
+
+        dump.push_str("}\n");
+        dump
     }
 
-    fn instruction(
-        &self,
-        out: &mut String,
-        body: &MirBody<'db>,
-        instruction: InstructionHandle,
-        indent: usize,
-    ) {
-        write!(out, "{:indent$}", "").unwrap();
-
-        let view = body.cfg.instruction(instruction);
-
-        let results = view.results();
-        if !results.is_empty() {
-            write!(out, "{} = ", join_values(results)).unwrap();
+    fn dump_block_header(&self, body: &MirBody<'db>, block_handle: BlockHandle) -> String {
+        let mut parameters = Vec::new();
+        for &parameter_handle in body.block(block_handle).parameters() {
+            let ty = body.value(parameter_handle).ty();
+            parameters.push(format!(
+                "v{}: {}",
+                parameter_handle.index(),
+                ty.display(self.db)
+            ));
         }
+        if parameters.is_empty() {
+            format!("Block{}:\n", block_handle.index())
+        } else {
+            format!(
+                "Block{}({}):\n",
+                block_handle.index(),
+                parameters.join(", ")
+            )
+        }
+    }
 
-        match view.as_instruction_ref() {
+    fn dump_instruction(
+        &self,
+        body: &MirBody<'db>,
+        instruction_handle: InstructionHandle,
+    ) -> String {
+        let instruction = body.instruction(instruction_handle);
+        let text = match instruction.kind() {
             InstructionRef::Binary {
                 operator,
                 operand_handles,
-            } => {
-                write!(
-                    out,
-                    "Binary {:?} v{}, v{}",
-                    operator,
-                    operand_handles[0].index(),
-                    operand_handles[1].index()
-                )
-                .unwrap();
-            }
+            } => format!("Binary {operator:?} {}", dump_values(&operand_handles)),
             InstructionRef::Unary {
                 operator,
                 operand_handle,
-            } => {
-                write!(out, "Unary {:?} v{}", operator, operand_handle.index()).unwrap();
-            }
-            InstructionRef::IntegerLiteral { value } => {
-                write!(out, "IntegerLiteral {value}").unwrap();
-            }
+            } => format!("Unary {operator:?} v{}", operand_handle.index()),
+            InstructionRef::IntegerLiteral { value } => format!("IntegerLiteral {value}"),
+            InstructionRef::BooleanLiteral { value } => format!("BooleanLiteral {value}"),
             InstructionRef::Tuple { element_handles } => {
-                write!(out, "Tuple({})", join_values(element_handles)).unwrap();
+                format!("Tuple({})", dump_values(element_handles))
             }
             InstructionRef::ExtractField {
                 operand_handle,
                 index,
-            } => {
-                write!(out, "ExtractField v{}.{index}", operand_handle.index()).unwrap();
-            }
+            } => format!("ExtractField v{}.{index}", operand_handle.index()),
             InstructionRef::InsertField {
                 operand_handles,
                 index,
-            } => {
-                write!(
-                    out,
-                    "InsertField v{}.{index}, v{}",
-                    operand_handles[0].index(),
-                    operand_handles[1].index()
-                )
-                .unwrap();
-            }
-            InstructionRef::BooleanLiteral { value } => {
-                write!(out, "BooleanLiteral {value}").unwrap();
-            }
+            } => format!(
+                "InsertField v{}.{index}, v{}",
+                operand_handles[0].index(),
+                operand_handles[1].index()
+            ),
             InstructionRef::Constant { constant } => {
-                let name = name(self.db, Definition::Constant(constant));
-                write!(out, "Constant {name}").unwrap();
+                let name = Definition::Constant(constant).name(self.db).text(self.db);
+                format!("Constant {name}")
             }
             InstructionRef::FunctionAddress { function } => {
-                let name = name(self.db, Definition::Function(function));
-                write!(out, "FunctionAddress {name}").unwrap();
+                let name = Definition::Function(function).name(self.db).text(self.db);
+                format!("FunctionAddress {name}")
             }
             InstructionRef::Call {
                 function,
                 argument_handles,
             } => {
-                let name = name(self.db, Definition::Function(function));
-                write!(out, "Call {name}({})", join_values(argument_handles)).unwrap();
+                let name = Definition::Function(function).name(self.db).text(self.db);
+                format!("Call {name}({})", dump_values(argument_handles))
             }
             InstructionRef::CallIndirect {
                 callee_and_argument_handles,
             } => {
                 let (callee_handle, argument_handles) =
                     callee_and_argument_handles.split_first().unwrap();
-                write!(
-                    out,
+                format!(
                     "CallIndirect v{}({})",
                     callee_handle.index(),
-                    join_values(argument_handles)
+                    dump_values(argument_handles)
                 )
-                .unwrap();
             }
             InstructionRef::Jump {
                 destination_handle,
                 block_argument_handles,
-            } => {
-                write!(out, "Jump ").unwrap();
-                self.block_call(out, destination_handle, block_argument_handles);
-            }
+            } => format!(
+                "Jump {}",
+                dump_block_target(destination_handle, block_argument_handles)
+            ),
             InstructionRef::ConditionalBranch {
                 operand_handle,
                 true_block_handle,
                 true_block_argument_handles,
                 false_block_handle,
                 false_block_argument_handles,
-            } => {
-                write!(out, "ConditionalBranch v{}, ", operand_handle.index()).unwrap();
-                self.block_call(out, true_block_handle, true_block_argument_handles);
-                write!(out, ", ").unwrap();
-                self.block_call(out, false_block_handle, false_block_argument_handles);
-            }
+            } => format!(
+                "ConditionalBranch v{}, {}, {}",
+                operand_handle.index(),
+                dump_block_target(true_block_handle, true_block_argument_handles),
+                dump_block_target(false_block_handle, false_block_argument_handles)
+            ),
             InstructionRef::Return { output_handles } => {
                 if output_handles.is_empty() {
-                    write!(out, "Return").unwrap();
+                    "Return".to_string()
                 } else {
-                    write!(out, "Return {}", join_values(output_handles)).unwrap();
+                    format!("Return {}", dump_values(output_handles))
                 }
             }
-            InstructionRef::Unreachable => write!(out, "Unreachable").unwrap(),
-        }
-        writeln!(out).unwrap();
-    }
+            InstructionRef::Unreachable => "Unreachable".to_string(),
+        };
 
-    fn write_body(&self, out: &mut String, definition: Definition<'db>, body: &MirBody<'db>) {
-        // spec line
-        writeln!(
-            out,
-            "{} {} {{",
-            keyword(definition),
-            self.signature_line(definition, body)
+        let results = instruction.results();
+        if results.is_empty() {
+            text
+        } else {
+            format!("{} = {text}", dump_values(results))
+        }
+    }
+}
+
+/// Prints the aliases of `target_handle`, then forgets them so they're printed only once.
+fn dump_aliases(
+    aliases: &mut HashMap<ValueHandle, Vec<ValueHandle>>,
+    target_handle: ValueHandle,
+) -> String {
+    let mut dump = String::new();
+    for alias_handle in aliases.remove(&target_handle).unwrap_or_default() {
+        dump.push_str(&format!(
+            "    v{} -> v{}\n",
+            alias_handle.index(),
+            target_handle.index()
+        ));
+    }
+    dump
+}
+
+fn dump_block_target(block_handle: BlockHandle, argument_handles: &[ValueHandle]) -> String {
+    if argument_handles.is_empty() {
+        format!("Block{}", block_handle.index())
+    } else {
+        format!(
+            "Block{}({})",
+            block_handle.index(),
+            dump_values(argument_handles)
         )
-        .unwrap();
-
-        // Instructions indent 4; block headers sit outdented 4 from that.
-        let indent = 4;
-
-        // immediate-target → values aliased directly to it
-        let mut aliases = self.alias_map(body);
-
-        // Iterate the layout, not the dfg — block order is the layout's
-        // business.
-        let mut first = true;
-        for block in body.cfg.block_handles() {
-            if !first {
-                writeln!(out).unwrap();
-            }
-            first = false;
-            self.write_block(out, body, &mut aliases, block, indent);
-        }
-
-        // Aliases whose target has no printed definition site (e.g. a
-        // trivial merge resolved to an `Undefined` placeholder).
-        if !aliases.is_empty() {
-            writeln!(out).unwrap();
-            writeln!(
-                out,
-                "{:1$}; aliases of otherwise-undefined values",
-                "",
-                indent.saturating_sub(4)
-            )
-            .unwrap();
-            let mut targets: Vec<ValueHandle> = aliases.keys().copied().collect();
-            targets.sort_by_key(Handle::index);
-            for target in targets {
-                self.write_value_aliases(out, &mut aliases, target, indent);
-            }
-        }
-
-        writeln!(out, "}}").unwrap();
-    }
-
-    fn write_block(
-        &self,
-        out: &mut String,
-        body: &MirBody<'db>,
-        aliases: &mut HashMap<ValueHandle, Vec<ValueHandle>>,
-        block: BlockHandle,
-        indent: usize,
-    ) {
-        self.block_header(out, body, block, indent);
-
-        for &parameter in body.cfg.block(block).parameters() {
-            self.write_value_aliases(out, aliases, parameter, indent);
-        }
-
-        for instruction in body.cfg.block(block).instructions() {
-            self.instruction(out, body, instruction, indent);
-            for &result in body.cfg.instruction(instruction).results() {
-                self.write_value_aliases(out, aliases, result, indent);
-            }
-        }
-    }
-
-    fn block_call(&self, out: &mut String, block: BlockHandle, args: &[ValueHandle]) {
-        write!(out, "Block{}", block.index()).unwrap();
-        if !args.is_empty() {
-            write!(out, "({})", join_values(args)).unwrap();
-        }
-    }
-
-    fn alias_map(&self, body: &MirBody<'db>) -> HashMap<ValueHandle, Vec<ValueHandle>> {
-        let mut map: HashMap<ValueHandle, Vec<ValueHandle>> = HashMap::new();
-        for value in body.cfg.ssa_handles() {
-            if let Some(target) = body.cfg.value(value).alias_target() {
-                map.entry(target).or_default().push(value);
-            }
-        }
-        map
-    }
-
-    fn write_value_aliases(
-        &self,
-        out: &mut String,
-        aliases: &mut HashMap<ValueHandle, Vec<ValueHandle>>,
-        target: ValueHandle,
-        indent: usize,
-    ) {
-        let mut todo_stack = vec![target];
-        while let Some(target) = todo_stack.pop() {
-            if let Some(list) = aliases.remove(&target) {
-                for alias in list {
-                    writeln!(
-                        out,
-                        "{:1$}v{2} -> v{3}",
-                        "",
-                        indent,
-                        alias.index(),
-                        target.index()
-                    )
-                    .unwrap();
-                    todo_stack.push(alias);
-                }
-            }
-        }
     }
 }
 
-fn keyword(definition: Definition<'_>) -> &'static str {
-    match definition {
-        Definition::Function(_) => "function",
-        Definition::Constant(_) => "constant",
-    }
-}
-
-fn name<'db>(db: &'db dyn crate::Db, definition: Definition<'db>) -> &'db str {
-    definition.name(db).text(db)
-}
-
-fn join_values(values: &[ValueHandle]) -> String {
-    values
+fn dump_values(value_handles: &[ValueHandle]) -> String {
+    let values: Vec<String> = value_handles
         .iter()
-        .map(|value| format!("v{}", value.index()))
-        .collect::<Vec<_>>()
-        .join(", ")
+        .map(|value_handle| format!("v{}", value_handle.index()))
+        .collect();
+    values.join(", ")
 }
 
 #[cfg(test)]

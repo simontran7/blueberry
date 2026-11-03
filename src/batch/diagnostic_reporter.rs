@@ -45,46 +45,54 @@ impl<'a, 'db> DiagnosticReporter<'a, 'db> {
                 Stage::Semantic => self.compiler.semantic_diagnostics(*file),
             };
 
-            for diagnostic in diagnostics {
-                self.report_diagnostic(diagnostic, *file, name);
+            if !diagnostics.is_empty() {
                 has_diagnostics = true;
             }
+            self.report_diagnostics(diagnostics, *file, name);
         }
 
         has_diagnostics
     }
 
-    fn report_diagnostic(&self, diagnostic: Diagnostic, file: SourceFileKey, filename: &str) {
-        let mut report = Report::build(
-            ReportKind::Error,
-            filename,
-            usize::from(diagnostic.range.start()),
-        )
-        .with_code(diagnostic.code)
-        .with_message(diagnostic.message);
+    fn report_diagnostics(
+        &self,
+        diagnostics: Vec<Diagnostic>,
+        file: SourceFileKey,
+        filename: &str,
+    ) {
+        // split into lines once per file, not once per diagnostic
+        let mut cache = (filename, Source::from(self.compiler.contents(file)));
 
-        for label in diagnostic.labels {
-            let color = match label.kind {
-                LabelKind::Primary => Color::Red,
-                LabelKind::Secondary => Color::Blue,
-            };
-            let mut ariadne_label = Label::new((filename, label.range.into())).with_color(color);
-            if let Some(message) = label.message {
-                ariadne_label = ariadne_label.with_message(message);
+        for diagnostic in diagnostics {
+            let mut report = Report::build(
+                ReportKind::Error,
+                filename,
+                usize::from(diagnostic.range.start()),
+            )
+            .with_code(diagnostic.code)
+            .with_message(diagnostic.message);
+
+            for label in diagnostic.labels {
+                let color = match label.kind {
+                    LabelKind::Primary => Color::Red,
+                    LabelKind::Secondary => Color::Blue,
+                };
+                let mut ariadne_label =
+                    Label::new((filename, label.range.into())).with_color(color);
+                if let Some(message) = label.message {
+                    ariadne_label = ariadne_label.with_message(message);
+                }
+                report = report.with_label(ariadne_label);
             }
-            report = report.with_label(ariadne_label);
-        }
 
-        if let Some(note) = diagnostic.note {
-            report = report.with_note(note);
-        }
-        if let Some(help) = diagnostic.help {
-            report = report.with_help(help);
-        }
+            if let Some(note) = diagnostic.note {
+                report = report.with_note(note);
+            }
+            if let Some(help) = diagnostic.help {
+                report = report.with_help(help);
+            }
 
-        report
-            .finish()
-            .eprint((filename, Source::from(self.compiler.contents(file))))
-            .unwrap();
+            report.finish().eprint(&mut cache).unwrap();
+        }
     }
 }
