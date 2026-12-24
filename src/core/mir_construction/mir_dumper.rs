@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use crate::core::common::handle_collections::Handle;
 use crate::core::mir_construction::mir::{
-    BlockHandle, InstructionHandle, InstructionRef, MirBody, ValueHandle,
+    BlockHandle, InstructionHandle, InstructionRef, MirBody, SsaValueHandle,
 };
 use crate::core::mir_construction::{mir_body_of, mir_signature_of};
 use crate::core::semantic_analysis::all_definitions_of;
@@ -34,7 +34,7 @@ impl<'db> MirDumper<'db> {
             Definition::Constant(_) => "constant",
         };
         let name = definition.name(self.db).text(self.db);
-        let Some(body) = mir_body_of(self.db, definition) else {
+        let Ok(body) = mir_body_of(self.db, definition) else {
             return format!("{keyword} {name} has errors\n");
         };
         let signature = mir_signature_of(self.db, definition);
@@ -52,7 +52,7 @@ impl<'db> MirDumper<'db> {
 
         // Each alias is printed under the value it stands for. `flush_aliases` has already pointed
         // every alias at its final value, so there are no chains.
-        let mut aliases: HashMap<ValueHandle, Vec<ValueHandle>> = HashMap::new();
+        let mut aliases: HashMap<SsaValueHandle, Vec<SsaValueHandle>> = HashMap::new();
         for value_handle in body.value_handles() {
             if let Some(target_handle) = body.value(value_handle).alias_target() {
                 aliases.entry(target_handle).or_default().push(value_handle);
@@ -206,8 +206,8 @@ impl<'db> MirDumper<'db> {
 
 /// Prints the aliases of `target_handle`, then forgets them so they're printed only once.
 fn dump_aliases(
-    aliases: &mut HashMap<ValueHandle, Vec<ValueHandle>>,
-    target_handle: ValueHandle,
+    aliases: &mut HashMap<SsaValueHandle, Vec<SsaValueHandle>>,
+    target_handle: SsaValueHandle,
 ) -> String {
     let mut dump = String::new();
     for alias_handle in aliases.remove(&target_handle).unwrap_or_default() {
@@ -220,7 +220,7 @@ fn dump_aliases(
     dump
 }
 
-fn dump_block_target(block_handle: BlockHandle, argument_handles: &[ValueHandle]) -> String {
+fn dump_block_target(block_handle: BlockHandle, argument_handles: &[SsaValueHandle]) -> String {
     if argument_handles.is_empty() {
         format!("Block{}", block_handle.index())
     } else {
@@ -232,7 +232,7 @@ fn dump_block_target(block_handle: BlockHandle, argument_handles: &[ValueHandle]
     }
 }
 
-fn dump_values(value_handles: &[ValueHandle]) -> String {
+fn dump_values(value_handles: &[SsaValueHandle]) -> String {
     let values: Vec<String> = value_handles
         .iter()
         .map(|value_handle| format!("v{}", value_handle.index()))

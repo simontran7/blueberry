@@ -9,20 +9,22 @@ use crate::core::semantic_analysis::type_checking::types::Ty;
 
 #[derive(Debug, PartialEq, Eq, salsa::SalsaValue)]
 pub(crate) struct MirBody<'db> {
-    values: HandleMap<ValueHandle, Value<'db>>,
+    values: HandleMap<SsaValueHandle, SsaValue<'db>>,
     instructions: HandleMap<InstructionHandle, Instruction<'db>>,
-    instruction_results: SideHandleMap<InstructionHandle, HandleArrayList<ValueHandle>>,
+    instruction_results: SideHandleMap<InstructionHandle, HandleArrayList<SsaValueHandle>>,
     instruction_blocks: SideHandleMap<InstructionHandle, BlockHandle>,
+    /// The HIR expression each instruction was lowered from, for pointing diagnostics and debug
+    /// info at source code.
+    instruction_sources: SideHandleMap<InstructionHandle, nodes::ExpressionHandle>,
     blocks: HandleMap<BlockHandle, Block>,
-    /// The blocks placed in the function, in order. The first is the entry block.
     block_order: Vec<BlockHandle>,
-    suballocator: HandleArrayListAllocator<ValueHandle>,
+    suballocator: HandleArrayListAllocator<SsaValueHandle>,
 }
 
 #[derive(Debug, PartialEq, Eq, salsa::SalsaValue)]
-pub(crate) struct Value<'db> {
+pub(crate) struct SsaValue<'db> {
     ty: Ty<'db>,
-    alias_handle: Option<ValueHandle>,
+    alias_handle: Option<SsaValueHandle>,
     origin: ValueOrigin,
 }
 
@@ -34,7 +36,7 @@ pub(crate) enum ValueOrigin {
 
 #[derive(Debug, PartialEq, Eq, salsa::SalsaValue)]
 pub(crate) struct Block {
-    parameter_handles: HandleArrayList<ValueHandle>,
+    parameter_handles: HandleArrayList<SsaValueHandle>,
     instruction_handles: Vec<InstructionHandle>,
 }
 
@@ -43,11 +45,11 @@ pub(crate) enum InstructionKind<'db, T> {
     // Arithmetic
     Binary {
         operator: nodes::BinaryOperator,
-        operand_handles: [ValueHandle; 2],
+        operand_handles: [SsaValueHandle; 2],
     },
     Unary {
         operator: nodes::UnaryOperator,
-        operand_handle: ValueHandle,
+        operand_handle: SsaValueHandle,
     },
 
     // Literals
@@ -63,11 +65,11 @@ pub(crate) enum InstructionKind<'db, T> {
         element_handles: T,
     },
     ExtractField {
-        operand_handle: ValueHandle,
+        operand_handle: SsaValueHandle,
         index: u32,
     },
     InsertField {
-        operand_handles: [ValueHandle; 2],
+        operand_handles: [SsaValueHandle; 2],
         index: u32,
     },
 
@@ -94,7 +96,7 @@ pub(crate) enum InstructionKind<'db, T> {
         block_argument_handles: T,
     },
     ConditionalBranch {
-        operand_handle: ValueHandle,
+        operand_handle: SsaValueHandle,
         true_block_handle: BlockHandle,
         true_block_argument_handles: T,
         false_block_handle: BlockHandle,
@@ -106,10 +108,10 @@ pub(crate) enum InstructionKind<'db, T> {
     Unreachable,
 }
 
-pub(crate) type Instruction<'db> = InstructionKind<'db, HandleArrayList<ValueHandle>>;
+pub(crate) type Instruction<'db> = InstructionKind<'db, HandleArrayList<SsaValueHandle>>;
 
 #[derive(Debug, PartialEq, Eq, salsa::SalsaValue)]
-pub(crate) struct Signature<'db> {
+pub(crate) struct MirSignature<'db> {
     pub(in crate::core::mir_construction) parameter_types: Box<[Ty<'db>]>,
     pub(in crate::core::mir_construction) return_type: Ty<'db>,
 }
@@ -119,7 +121,7 @@ handle_impl!(pub(crate) BlockHandle);
 
 handle_impl!(pub(crate) InstructionHandle);
 
-handle_impl!(pub(crate) ValueHandle);
+handle_impl!(pub(crate) SsaValueHandle);
 
 pub(crate) struct BlockView<'a, 'db> {
     block_handle: BlockHandle,
@@ -136,7 +138,7 @@ pub(crate) struct InstructionView<'a, 'db> {
     body: &'a MirBody<'db>,
 }
 
-pub(crate) type InstructionRef<'a, 'db> = InstructionKind<'db, &'a [ValueHandle]>;
+pub(crate) type InstructionRef<'a, 'db> = InstructionKind<'db, &'a [SsaValueHandle]>;
 
 pub(crate) struct InstructionViewMut<'a, 'db> {
     instruction_handle: InstructionHandle,
@@ -144,8 +146,13 @@ pub(crate) struct InstructionViewMut<'a, 'db> {
 }
 
 pub(crate) struct ValueView<'a, 'db> {
-    value_handle: ValueHandle,
+    value_handle: SsaValueHandle,
     body: &'a MirBody<'db>,
+}
+
+pub(crate) struct ValueViewMut<'a, 'db> {
+    value_handle: SsaValueHandle,
+    body: &'a mut MirBody<'db>,
 }
 
 impl<'db> MirBody<'db> {
@@ -155,9 +162,10 @@ impl<'db> MirBody<'db> {
             instructions: HandleMap::new(),
             instruction_results: SideHandleMap::new(),
             instruction_blocks: SideHandleMap::new(),
+            instruction_sources: SideHandleMap::new(),
             blocks: HandleMap::new(),
             block_order: Vec::new(),
-            suballocator: HandleArrayListAllocator::<ValueHandle>::new(),
+            suballocator: HandleArrayListAllocator::<SsaValueHandle>::new(),
         }
     }
 
@@ -165,7 +173,7 @@ impl<'db> MirBody<'db> {
         &self.block_order
     }
 
-    pub(crate) fn value_handles(&self) -> impl Iterator<Item = ValueHandle> + '_ {
+    pub(crate) fn value_handles(&self) -> impl Iterator<Item = SsaValueHandle> + '_ {
         self.values.keys()
     }
 
@@ -186,27 +194,16 @@ impl<'db> MirBody<'db> {
         }
     }
 
-    pub(crate) fn value(&self, value_handle: ValueHandle) -> ValueView<'_, 'db> {
+    pub(crate) fn value(&self, value_handle: SsaValueHandle) -> ValueView<'_, 'db> {
         ValueView {
             value_handle,
             body: self,
         }
     }
 
-    pub(crate) fn resolve_aliases(&self, value_handle: ValueHandle) -> ValueHandle {
-        let mut current_value = value_handle;
-        for _ in 0..=self.values.count() {
-            match self.values[current_value].alias_handle {
-                Some(original) => current_value = original,
-                None => return current_value,
-            }
-        }
-        panic!("value alias loop detected");
-    }
-
     pub(crate) fn create_block(&mut self) -> BlockHandle {
         self.blocks.add(Block {
-            parameter_handles: HandleArrayList::<ValueHandle>::new(),
+            parameter_handles: HandleArrayList::<SsaValueHandle>::new(),
             instruction_handles: Vec::new(),
         })
     }
@@ -236,59 +233,27 @@ impl<'db> MirBody<'db> {
         }
     }
 
-    pub(crate) fn append_instruction(
-        &mut self,
-        block_handle: BlockHandle,
-        instruction: Instruction<'db>,
-        result_types: &[Ty<'db>],
-    ) -> InstructionHandle {
-        let instruction_handle = self.add_instruction(instruction, result_types);
-        self.instruction_blocks
-            .add(instruction_handle, block_handle);
-        self.blocks[block_handle]
-            .instruction_handles
-            .push(instruction_handle);
-        instruction_handle
+    pub(crate) fn value_mut(&mut self, value_handle: SsaValueHandle) -> ValueViewMut<'_, 'db> {
+        ValueViewMut {
+            value_handle,
+            body: self,
+        }
     }
 
     pub(crate) fn allocate_value_list(
         &mut self,
-        value_handles: &[ValueHandle],
-    ) -> HandleArrayList<ValueHandle> {
-        HandleArrayList::<ValueHandle>::from(&mut self.suballocator, value_handles)
-    }
-
-    pub(crate) fn mark_as_alias(
-        &mut self,
-        destination_handle: ValueHandle,
-        source_handle: ValueHandle,
-    ) {
-        assert!(
-            !self.value_is_attached(destination_handle),
-            "cannot alias a value that is still attached to an instruction or block"
-        );
-
-        let original = self.resolve_aliases(source_handle);
-
-        assert!(
-            destination_handle != original,
-            "aliasing a value to itself would create a loop"
-        );
-
-        assert!(
-            self.values[destination_handle].ty == self.values[original].ty,
-            "aliasing values of different types"
-        );
-
-        self.values[destination_handle].alias_handle = Some(original);
+        value_handles: &[SsaValueHandle],
+    ) -> HandleArrayList<SsaValueHandle> {
+        HandleArrayList::<SsaValueHandle>::from(&mut self.suballocator, value_handles)
     }
 
     pub(crate) fn flush_aliases(&mut self) {
         // step 1: compresses every alias chain so each aliased value points directly at its final target
-        let value_handles: Vec<ValueHandle> = self.values.keys().collect();
+        let value_handles: Vec<SsaValueHandle> = self.values.keys().collect();
         for value_handle in value_handles {
             if let Some(target_handle) = self.values[value_handle].alias_handle {
-                self.values[value_handle].alias_handle = Some(self.resolve_aliases(target_handle));
+                self.values[value_handle].alias_handle =
+                    Some(self.value(target_handle).resolved_handle());
             }
         }
 
@@ -303,25 +268,6 @@ impl<'db> MirBody<'db> {
         }
     }
 
-    // NOTE: Aliases are never attached.
-    fn value_is_attached(&self, value_handle: ValueHandle) -> bool {
-        if self.values[value_handle].alias_handle.is_some() {
-            return false;
-        }
-        match self.values[value_handle].origin {
-            ValueOrigin::InstructionResult(instruction_handle, index) => {
-                self.instruction_results[instruction_handle].get(&self.suballocator, index as usize)
-                    == Some(value_handle)
-            }
-            ValueOrigin::Parameter(block_handle, index) => {
-                self.blocks[block_handle]
-                    .parameter_handles
-                    .get(&self.suballocator, index as usize)
-                    == Some(value_handle)
-            }
-        }
-    }
-
     fn add_instruction(
         &mut self,
         instruction: Instruction<'db>,
@@ -330,7 +276,7 @@ impl<'db> MirBody<'db> {
         let instruction_handle = self.instructions.add(instruction);
         let mut result_ssa_handles = Vec::new();
         for (i, &ty) in result_types.iter().enumerate() {
-            let result_ssa_handle = self.values.add(Value {
+            let result_ssa_handle = self.values.add(SsaValue {
                 ty,
                 alias_handle: None,
                 origin: ValueOrigin::InstructionResult(
@@ -342,7 +288,7 @@ impl<'db> MirBody<'db> {
         }
         self.instruction_results.add(
             instruction_handle,
-            HandleArrayList::<ValueHandle>::from(&mut self.suballocator, &result_ssa_handles),
+            HandleArrayList::<SsaValueHandle>::from(&mut self.suballocator, &result_ssa_handles),
         );
         instruction_handle
     }
@@ -355,8 +301,8 @@ impl<'db> Instruction<'db> {
     )]
     fn rewrite_operands(
         &mut self,
-        suballocator: &mut HandleArrayListAllocator<ValueHandle>,
-        mut f: impl FnMut(ValueHandle) -> ValueHandle,
+        suballocator: &mut HandleArrayListAllocator<SsaValueHandle>,
+        mut f: impl FnMut(SsaValueHandle) -> SsaValueHandle,
     ) {
         match self {
             Instruction::Binary {
@@ -435,15 +381,24 @@ impl<'a, 'db> BlockView<'a, 'db> {
         &self.body.blocks[self.block_handle].instruction_handles
     }
 
-    pub(crate) fn parameters(&self) -> &'a [ValueHandle] {
+    pub(crate) fn parameters(&self) -> &'a [SsaValueHandle] {
         self.body.blocks[self.block_handle]
             .parameter_handles
             .to_slice(&self.body.suballocator)
     }
+
+    /// Whether the block already ends in a terminator.
+    pub(crate) fn is_terminated(&self) -> bool {
+        self.instructions()
+            .last()
+            .is_some_and(|&instruction_handle| {
+                self.body.instruction(instruction_handle).is_terminator()
+            })
+    }
 }
 
 impl<'a, 'db> BlockViewMut<'a, 'db> {
-    pub(crate) fn append_parameter(&mut self, ty: Ty<'db>) -> ValueHandle {
+    pub(crate) fn append_parameter(&mut self, ty: Ty<'db>) -> SsaValueHandle {
         let parameter = self.body.values.next_handle();
         self.body.blocks[self.block_handle]
             .parameter_handles
@@ -455,14 +410,25 @@ impl<'a, 'db> BlockViewMut<'a, 'db> {
             u16::try_from(count).is_ok(),
             "the block has too many parameters"
         );
-        self.body.values.add(Value {
+        self.body.values.add(SsaValue {
             ty,
             alias_handle: None,
             origin: ValueOrigin::Parameter(self.block_handle, u16::try_from(count - 1).unwrap()),
         })
     }
 
-    pub(crate) fn remove_parameter(&mut self, index: usize) {
+    pub(crate) fn remove_parameter(&mut self, parameter_handle: SsaValueHandle) {
+        let ValueOrigin::Parameter(block_handle, index) =
+            self.body.value(parameter_handle).origin()
+        else {
+            panic!("the value is not a block parameter");
+        };
+        assert_eq!(
+            block_handle, self.block_handle,
+            "the value is a parameter of another block"
+        );
+        let index = index as usize;
+
         self.body.blocks[self.block_handle]
             .parameter_handles
             .remove(index, &mut self.body.suballocator);
@@ -474,6 +440,25 @@ impl<'a, 'db> BlockViewMut<'a, 'db> {
                 *num = u16::try_from(i).unwrap();
             }
         }
+    }
+
+    pub(crate) fn append_instruction(
+        &mut self,
+        instruction: Instruction<'db>,
+        result_types: &[Ty<'db>],
+        source_handle: nodes::ExpressionHandle,
+    ) -> InstructionHandle {
+        let instruction_handle = self.body.add_instruction(instruction, result_types);
+        self.body
+            .instruction_blocks
+            .add(instruction_handle, self.block_handle);
+        self.body
+            .instruction_sources
+            .add(instruction_handle, source_handle);
+        self.body.blocks[self.block_handle]
+            .instruction_handles
+            .push(instruction_handle);
+        instruction_handle
     }
 }
 
@@ -488,16 +473,24 @@ impl<'a, 'db> InstructionView<'a, 'db> {
         )
     }
 
-    pub(crate) fn results(&self) -> &'a [ValueHandle] {
+    pub(crate) fn results(&self) -> &'a [SsaValueHandle] {
         self.body.instruction_results[self.instruction_handle].to_slice(&self.body.suballocator)
     }
 
-    pub(crate) fn first_result(&self) -> Option<ValueHandle> {
+    pub(crate) fn first_result(&self) -> Option<SsaValueHandle> {
         self.body.instruction_results[self.instruction_handle].get(&self.body.suballocator, 0)
     }
 
     pub(crate) fn containing_block(&self) -> BlockHandle {
         self.body.instruction_blocks[self.instruction_handle]
+    }
+
+    #[expect(
+        dead_code,
+        reason = "for diagnostics and debug info that point at source code"
+    )]
+    pub(crate) fn source(&self) -> nodes::ExpressionHandle {
+        self.body.instruction_sources[self.instruction_handle]
     }
 
     pub(crate) fn kind(&self) -> InstructionRef<'a, 'db> {
@@ -590,7 +583,7 @@ impl<'a, 'db> InstructionViewMut<'a, 'db> {
     pub(crate) fn append_block_argument(
         &mut self,
         destination_handle: BlockHandle,
-        value: ValueHandle,
+        value: SsaValueHandle,
     ) {
         let suballocator = &mut self.body.suballocator;
         match &mut self.body.instructions[self.instruction_handle] {
@@ -633,10 +626,65 @@ impl<'a, 'db> ValueView<'a, 'db> {
     }
 
     pub(crate) fn origin(&self) -> ValueOrigin {
-        self.body.values[self.body.resolve_aliases(self.value_handle)].origin
+        self.body.values[self.resolved_handle()].origin
     }
 
-    pub(crate) fn alias_target(&self) -> Option<ValueHandle> {
+    pub(crate) fn alias_target(&self) -> Option<SsaValueHandle> {
         self.body.values[self.value_handle].alias_handle
+    }
+
+    /// The value this one stands for once every alias is followed: itself, if it isn't an alias.
+    pub(crate) fn resolved_handle(&self) -> SsaValueHandle {
+        let mut current_value = self.value_handle;
+        for _ in 0..=self.body.values.count() {
+            match self.body.values[current_value].alias_handle {
+                Some(original) => current_value = original,
+                None => return current_value,
+            }
+        }
+        panic!("value alias loop detected");
+    }
+
+    // NOTE: Aliases are never attached.
+    fn is_attached(&self) -> bool {
+        if self.alias_target().is_some() {
+            return false;
+        }
+        match self.body.values[self.value_handle].origin {
+            ValueOrigin::InstructionResult(instruction_handle, index) => {
+                self.body.instruction_results[instruction_handle]
+                    .get(&self.body.suballocator, index as usize)
+                    == Some(self.value_handle)
+            }
+            ValueOrigin::Parameter(block_handle, index) => {
+                self.body.blocks[block_handle]
+                    .parameter_handles
+                    .get(&self.body.suballocator, index as usize)
+                    == Some(self.value_handle)
+            }
+        }
+    }
+}
+
+impl<'a, 'db> ValueViewMut<'a, 'db> {
+    pub(crate) fn mark_as_alias_of(&mut self, target_handle: SsaValueHandle) {
+        assert!(
+            !self.body.value(self.value_handle).is_attached(),
+            "cannot alias a value that is still attached to an instruction or block"
+        );
+
+        let original = self.body.value(target_handle).resolved_handle();
+
+        assert!(
+            self.value_handle != original,
+            "aliasing a value to itself would create a loop"
+        );
+
+        assert!(
+            self.body.values[self.value_handle].ty == self.body.values[original].ty,
+            "aliasing values of different types"
+        );
+
+        self.body.values[self.value_handle].alias_handle = Some(original);
     }
 }

@@ -1338,7 +1338,7 @@ mod tests {
             let db = BlueberryDatabase::default();
             let modules = ModuleMap::load_all(&db, path.parent().unwrap()).unwrap();
             let main = ModulePath::from_file_path(FilePath::new("main.bb"));
-            let file = modules.files(&db)[&main];
+            let file = modules.file(&db, &main).unwrap();
             insta::assert_snapshot!(HirDumper::new(&db, file).dump());
         });
     }
@@ -1370,7 +1370,7 @@ mod tests {
             let db = BlueberryDatabase::default();
             let modules = ModuleMap::load_all(&db, path.parent().unwrap()).unwrap();
             let main = ModulePath::from_file_path(FilePath::new("main.bb"));
-            let file = modules.files(&db)[&main];
+            let file = modules.file(&db, &main).unwrap();
             let mut out = String::new();
             for diagnostic in semantic_diagnostics_of(&db, file) {
                 writeln!(

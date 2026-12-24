@@ -42,7 +42,7 @@ impl<'db> Compiler<'db> {
     pub fn file(&self, relative_path: &FilePath) -> Option<SourceFileKey> {
         let modules = ModuleMap::try_get(self.db)?;
         let module_path = ModulePath::from_file_path(relative_path);
-        modules.files(self.db).get(&module_path).copied()
+        modules.file(self.db, &module_path)
     }
 
     /// Returns `file`, then every file it imports, directly or not, each once.

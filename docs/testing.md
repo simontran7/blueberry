@@ -1,10 +1,10 @@
 # Testing
 
-Following [matklad's testing philosophy](https://matklad.github.io/2021/05/31/how-to-test.html), blueberry uses **integrated snapshot tests** as its primary testing strategy. Compilers are pure self-contained functions (source in, structured output), which makes them ideal for this approach.
+Following [matklad's testing philosophy](https://matklad.github.io/2021/05/31/how-to-test.html), blueberry is tested mainly with **integrated snapshot tests**. A compiler is a pure, self-contained function (source in, structured output out), so snapshot tests suit it well.
 
-Each test feeds a `.bb` source file through the full pipeline up to some stage, snapshots the output, and compares it against a saved baseline. It's great because it tests features: the tests are independent of internal APIs, so refactoring internals doesn't break them. Adding a new test case is just adding a new `.bb` file.
+Each test feeds a `.bb` source file through the full pipeline up to some stage, snapshots the output, and compares it against a saved baseline. The tests exercise features through source code and never touch internal APIs, so refactoring the internals doesn't break them. Adding a test case means adding a `.bb` file.
 
-Property-based tests are reserved for isolated algorithmic code (e.g., the `HandleList`, `InferenceTable`).
+Property-based tests are kept for isolated algorithmic code (e.g., the `HandleList` and the `InferenceTable`).
 
 ## Property-Based Testing
 
@@ -12,7 +12,7 @@ To [property-based test](https://tigerbeetle.com/blog/2025-04-23-swarm-testing-d
 
 ## Snapshot Testing
 
-To [snapshot test](https://www.cs.cornell.edu/~asampson/blog/turnt.html), blueberry uses [insta](https://github.com/mitsuhiko/insta). Each compilation "stage" has a single test that globs over all `.bb` input files in its `snapshot_inputs/` directory, runs the pipeline, and snapshots the result.
+To [snapshot test](https://www.cs.cornell.edu/~asampson/blog/turnt.html), blueberry uses [insta](https://github.com/mitsuhiko/insta). Each compiler stage has one test that globs over every `.bb` file in its `snapshot_inputs/` directory, runs the pipeline on each, and snapshots the result.
 
 1. Create a blueberry file `.bb` in `<stage>/snapshot_inputs/`.
 
@@ -44,8 +44,8 @@ mod tests {
 }
 ```
 
-3. Run the test (it will fail because no snapshot exists yet).
+3. Run the test. It fails the first time, because no snapshot exists yet.
 
-4. Review the snapshot using `cargo insta review` to make sure the output looks correct. If it does, accept it.
+4. Review the snapshot with `cargo insta review`, and accept it if the output looks right.
 
-5. Commit the dump output's file (`.snap`) to git. This is what makes it a regression test going forward.
+5. Commit the `.snap` file. From then on, the test catches any change to that output.

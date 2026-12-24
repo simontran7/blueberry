@@ -33,7 +33,8 @@ flowchart TD
         body_hir_of["body::hir_of"]
         scopes_of
         body_semantics_of["body::semantics_of"]
-        mir_of
+        mir_signature_of
+        mir_body_of
     end
 
     SourceFileKey --> tokens_and_diagnostics_of --> tokens_of --> cst_and_diagnostics_of --> cst_of
@@ -51,7 +52,8 @@ flowchart TD
     body_hir_of & scopes_of & signature_type_of -.-> body_semantics_of
     top_level_definitions_of & block_definitions_of & module_of -.-> body_semantics_of
 
-    body_hir_of & signature_type_of & body_semantics_of --> mir_of
+    signature_type_of --> mir_signature_of
+    body_hir_of & signature_type_of & body_semantics_of --> mir_body_of
 ```
 
 1. [Lexical Analysis](architecture/lexical-analysis.md): source text to tokens 

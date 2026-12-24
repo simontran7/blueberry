@@ -45,15 +45,13 @@ Type expressions nest (e.g., `(I32, (Bool, U64))`), so every type expression get
 
 Resolving `(I32, Foo)` gives a `ResolvedTypeExpression`: the type `(I32, Error)`, and the handles of the paths that name no type (here, `Foo`). The caller turns each of those into an "unknown type" diagnostic. It's the same function for signatures and for a `let` in a body.
 
-A signature is kept separate from its body, so that `f` can call `g` using only `g`'s signature, without `g`'s body being checked first. This matters for two reasons:
-- **stability**: editing inside `g`'s body doesn't change `g`'s signature, so `f`'s cached result stays valid and `f` isn't checked again
-- **recursion**: if `f` calls `g` and `g` calls `f`, neither needs the other's body, so checking them doesn't loop forever
+A signature is kept separate from its body, so that `f` can call `g` using only `g`'s signature, without checking `g`'s body first. Editing inside `g`'s body then leaves `g`'s signature unchanged, so `f`'s cached result stays valid and `f` isn't checked again. It also handles recursion: if `f` calls `g` and `g` calls `f`, neither needs the other's body, so checking them doesn't loop forever.
 
-This only works because blueberry requires every signature to be fully annotated, and so the header alone says what the type is.
+This only works because blueberry requires every signature to be fully annotated, so the header alone gives the type.
 
 _In the code:_ `signature::hir_of(d)`, a `Signature` (either a `FunctionSignature` or a `ConstantSignature`, lowered by the `AstSignatureLowerer` in `ast_lowering/ast_signature_lowerer.rs`), its ranges `signature::ranges_of(d)`, and as a type, `signature::type_of(d)`; annotations are lowered into the HIR by `lower_type_expression` (`ast_lowering/type_expression_lowering.rs`), then turned into types by `resolve_type_expression` (`type_checking/type_expression_resolution.rs`)
 
-Every query here and below takes a `Definition` (a function or a constant), rather than having one query per kind of definition: `Definition` is a salsa **supertype** (an enum of the two salsa keys, `FunctionKey` and `ConstantKey`), so a single query can be keyed by either, and only matches on the kind where the two genuinely differ (e.g., `body::semantics_of` checks a function body against its return type, and a constant body against its declared type).
+Every query here and below takes a `Definition` (a function or a constant), rather than having one query per kind of definition: `Definition` is a salsa **supertype** (an enum of the two salsa keys, `FunctionKey` and `ConstantKey`), so a single query can be keyed by either, and only matches on the kind where the two differ (e.g., `body::semantics_of` checks a function body against its return type, and a constant body against its declared type).
 
 ### Bodies
 
@@ -80,8 +78,8 @@ func b() {                      func b() {          ← anchor moves: 13 → 26
 Lowering produces the HIR and its ranges together (`body::hir_and_ranges_of`), but they're cached separately: `body::hir_of` returns only the HIR, so when an edit changes only the ranges, salsa sees that `body::hir_of`'s result didn't change, and doesn't recompute anything that depends on it.
 
 The `HirNodeRanges` is the bridge between the two:
-- **HIR to text**, for diagnostics: a diagnostic stores the handle of the node it's about (e.g. an `ExpressionHandle`), and its range is only looked up through the `HirNodeRanges` when it's reported
-- **text to HIR**, for editor features such as hover or go-to-definition: the syntax node under the cursor is mapped back to its handle, whose type can then be looked up (not built yet)
+- from HIR to text, for diagnostics: a diagnostic stores the handle of the node it's about (e.g. an `ExpressionHandle`), and its range is only looked up through the `HirNodeRanges` when it's reported
+- from text to HIR, for editor features such as hover or go-to-definition: the syntax node under the cursor is mapped back to its handle, whose type can then be looked up (not built yet)
 
 _In the code:_ `body::hir_of(d)`, `body::ranges_of(d)`
 
@@ -129,7 +127,7 @@ Each data structure below is built by its own query, separately, the first time 
 
 ### Definition Lists
 
-A `DefinitionList` is merely a flat list of the functions and constants declared at one level: either a file's top level, or a single block. Unlike a `ScopeTree`, it needs no nesting, because a definition is visible across its whole file or block, even before the line that declares it. Each definition is stored as its key, and every later step is asked for by key, e.g. "lower the body of `FunctionKey(double)`".
+A `DefinitionList` is a flat list of the functions and constants declared at one level: either a file's top level, or a single block. Unlike a `ScopeTree`, it needs no nesting, because a definition is visible across its whole file or block, even before the line that declares it. Each definition is stored as its key, and every later step is asked for by key, e.g. "lower the body of `FunctionKey(double)`".
 
 A nested definition (a `func` or `const` declared inside a block) isn't part of its parent's body, because it's semantically independent of the definition around it: it only borrows the parent's block as a namespace. It can't see the parent's local bindings (it isn't a closure), and it's visible across the whole block, even before the line that declares it. The parent's HIR only keeps the block's key (and a `Statement::Definition` placeholder where the declaration was), and the definition is listed in that block's `DefinitionList`. From there, it's handled exactly like a top-level definition, with its own signature, body, and type checking:
 
@@ -195,13 +193,9 @@ func f(a: I32)
 
 ## Type Checking a Body
 
-**Type checking** is the process of verifying that a program uses its types consistently, reporting a type error wherever it doesn't. This means two things:
-- **bodies**: every expression is assigned a type, and each one must fit where it's used
-- **`trait`s and `impl`s**: every `impl` must match the `trait` it implements (blueberry doesn't have traits yet)
+**Type checking** is the process of verifying that a program uses its types consistently, reporting a type error wherever it doesn't. In a body, every expression gets a type, and each one must fit where it's used. Once blueberry has traits, every `impl` will also have to match the `trait` it implements.
 
-There are two kinds of bodies to typecheck:
-- a **function body**: the block of a `func`
-- a **constant body**: the initializer of a `const`
+There are two kinds of bodies to type check: a **function body** is the block of a `func`, and a **constant body** is the initializer of a `const`.
 
 Each body, including the body of a nested definition, is checked on its own, using only the _signatures_ of other definitions. Within a body, names are resolved and types are inferred together, in a single walk.
 
@@ -210,8 +204,8 @@ Each body, including the body of a nested definition, is checked on its own, usi
 #### Type Inference
 
 Languages can be classified by which declarations (definitions and locals) may omit their type annotations:
-- **Local type inference**: function signatures are annotated, but declarations inside a body may omit their annotations.
-- **Full type inference**: any declaration may omit its annotation, even a function signature.
+- With **local type inference**, function signatures are annotated, but declarations inside a body may omit their annotations.
+- With **full type inference**, any declaration may omit its annotation, even a function signature.
 
 There are two common type inference techniques:
 - **Immediate inference** takes the type straight from the expression (e.g. Go's `x := 5`). It only works when an expression's type is always fully known on the spot.
@@ -315,7 +309,7 @@ An expectation is only a hint: the child may use it, pass it further down, or ig
 | an unsolved inference variable `?0` | `unify(Bool, ?0)` → `?0 := Bool` | ok |
 | `I32`, or an integer variable (e.g., `if 5 { }`) | `unify(Bool, I32)` fails | mismatch |
 
-A child uses an expectation when it already knows the answer: an integer literal expected to be an `I64` simply takes `I64`, rather than creating an integer variable only to unify it with `I64` right after. A child passes an expectation down when its type comes from one of its own children: a block passes its expectation to its tail expression, and an `if` to both branches. This way, a mismatch is reported on the innermost expression that's wrong (e.g., one branch), rather than on the whole `if`.
+A child uses an expectation when it already knows the answer: an integer literal expected to be an `I64` takes `I64`, rather than creating an integer variable only to unify it with `I64` right after. A child passes an expectation down when its type comes from one of its own children: a block passes its expectation to its tail expression, and an `if` to both branches. This way, a mismatch is reported on the innermost expression that's wrong (e.g., one branch), rather than on the whole `if`.
 
 ### Resolving a Path
 
@@ -378,13 +372,13 @@ let a = if c { return } else { 5 };       // Bottom into ?0: ?0 stays unsolved
 let b = if c { return } else { return };  // Bottom into ?0, twice: ?0 stays unsolved
 ```
 
-For `b`, nothing ever solves `?0`. Yet, it isn't an error: `b` simply never gets a value. Hence, when `Bottom` is coerced into an unsolved inference variable, that variable is marked as **coerced from `Bottom`** (the mark is kept when it's unified with other variables). When the body is finished, a marked inference variable that's still unsolved is solved to `Bottom`, rather than becoming an error, so `b: Bottom`. An unmarked one is still an error, since nothing ever said anything about it.
+For `b`, nothing ever solves `?0`, and that isn't an error: `b` never gets a value. Hence, when `Bottom` is coerced into an unsolved inference variable, that variable is marked as **coerced from `Bottom`** (the mark is kept when it's unified with other variables). When the body is finished, a marked inference variable that's still unsolved is solved to `Bottom` instead of becoming an error, so `b: Bottom`. An unmarked one is still an error, since nothing ever constrained it.
 
 ### Divergence
 
 An expression **diverges** if it never finishes, so that the code after it never runs: `return`, `break` and `continue` jump somewhere else, and `loop {}` runs forever. That's what the `Bottom` type stands for (see [Types](#types)): an expression of type `Bottom` never produces a value, because control never gets past it.
 
-The type checker needs to know when code can't be reached, for one main reason: the end of a block. A function that must return an `I32` is only wrong for reaching its end without a value if its end can actually be reached:
+The type checker mainly needs to know whether code can be reached at the end of a block. A function that must return an `I32` is only wrong for reaching its end without a value if its end can actually be reached:
 
 ```
 func f() -> I32 {
@@ -418,10 +412,10 @@ bar();      // not reachable: can't run
 
 #### Where It's Combined
 
-Only three expressions decide their own reachability, rather than simply making what follows unreachable once something in them diverged, because they have parts that might not run:
-- **`if`**: the condition always runs, but only one branch does. So with an `else`, the code after the `if` is reachable if the condition finishes, and _either_ branch does (`condition_reachable && (then_reachable || else_reachable)`). Without an `else`, a false condition skips the then branch, so only the condition counts.
-- **`a and b`, `a or b`**: `b` might not run, so only `a`'s divergence counts.
-- **loops**: a loop can only finish through a `break`, so it diverges unless a `break` in it can run. Each `break` that's checked while `self.is_reachable` is `true` marks its loop's frame as exitable (`can_exit`), and when the loop's body is done, `check_loop` sets `self.is_reachable` to that mark. A `break` checked while it's `false`, like the one in `f` above, can't run, so it doesn't count.
+Only three expressions decide their own reachability, rather than making what follows unreachable as soon as something in them diverges, because they have parts that might not run:
+- In an `if`, the condition always runs, but only one branch does. So with an `else`, the code after the `if` is reachable if the condition finishes, and _either_ branch does (`condition_reachable && (then_reachable || else_reachable)`). Without an `else`, a false condition skips the then branch, so only the condition counts.
+- In `a and b` and `a or b`, `b` might not run, so only `a`'s divergence counts.
+- A loop can only finish through a `break`, so it diverges unless a `break` in it can run. Each `break` that's checked while `self.is_reachable` is `true` marks its loop's frame as exitable (`can_exit`), and when the loop's body is done, `check_loop` sets `self.is_reachable` to that mark. A `break` checked while it's `false`, like the one in `f` above, can't run, so it doesn't count.
 
 #### What It's Used For
 
@@ -434,8 +428,8 @@ _In the code:_ `self.is_reachable`, `LoopFrame::can_exit`
 ### Rules per Expression
 
 The rules below use two short phrases, one for each half of how a parent checks a child (see [The Walk](#the-walk)):
-- **"checked with `T`"**: the child is checked with the expectation `T`. This is only a hint that's passed down: the child may use it to decide its own type (an integer literal checked with `U64` becomes a `U64`), pass it on to its own children, or ignore it.
-- **"must be `T`"**: once the child is checked, its type is coerced to `T` (see [Coercion](#coercion)). This is the actual requirement: if the coercion fails, a type mismatch is reported at the child.
+- "Checked with `T`" means the child is checked with the expectation `T`. This is only a hint passed down: the child may use it to decide its own type (an integer literal checked with `U64` becomes a `U64`), pass it on to its own children, or ignore it.
+- "Must be `T`" means that once the child is checked, its type is coerced to `T` (see [Coercion](#coercion)). This is the actual requirement: if the coercion fails, a type mismatch is reported at the child.
 
 The two usually go together. For example, an `if`'s condition is checked with `Bool`, and must be `Bool`: the expectation tells the condition which type it should have, and the coercion afterwards rejects a condition that isn't a `Bool`, like `if 5 { .. }`.
 
@@ -456,15 +450,15 @@ Checking whether the literal fits in its type happens at the very end, once ever
 #### Paths
 
 A path takes the type of whatever it names (see [Resolving a Path](#resolving-a-path)):
-- a **local** (a `let` binding or a parameter): the type recorded when the local was introduced, e.g. `T` for `let x: T = ..`, the declared type for a parameter `x: T`, or a fresh variable for `let x = e`. Every use of `x` shares that _same_ type, so whatever one use learns about `x`'s type, every other use sees too:
+- a local (a `let` binding or a parameter): the type recorded when the local was introduced, e.g. `T` for `let x: T = ..`, the declared type for a parameter `x: T`, or a fresh variable for `let x = e`. Every use of `x` shares that _same_ type, so whatever one use learns about `x`'s type, every other use sees too:
 
   ```
   let x = 5;        // x: ?0, solved to 5's integer variable
   let y: I64 = x;   // unify(I64, ?0) → ?0 := I64
   let z = x + 1;    // x: ?0, which shallow resolves to I64 → 1: I64
   ```
-- a **function**: its signature type, e.g. `fn(I32) -> Bool` for `func f(x: I32) -> Bool`
-- a **constant**: its declared type, e.g. `I64` for `const LIMIT: I64 = 5`
+- a function: its signature type, e.g. `fn(I32) -> Bool` for `func f(x: I32) -> Bool`
+- a constant: its declared type, e.g. `I64` for `const LIMIT: I64 = 5`
 
 A path ignores its expectation, since its type is already decided; the parent coerces it to the expected type afterwards.
 
@@ -507,11 +501,11 @@ let s = p.2;             // no field `2` on type `(U64, Bool)`
 #### Calls
 
 `f(a1, .., an)`: the callee `f` is checked first, with no expectation, since nothing says what type it should have. What happens next depends on its type:
-- **a function type `fn(p1, .., pn) -> r`**: each argument `ai` is checked with `pi`, and must be `pi`. The call has type `r`. If the number of arguments is wrong, a mismatch is reported, and the arguments that have no parameter are still checked, with no expectation.
-- **`Bottom`**: the callee never produces a value (as in `(return 1)(2)`), so the call never happens. It's accepted silently, and the call has type `Bottom`.
-- **`Error`**: the callee's own error was already reported, so the call is accepted silently, and has type `Error`.
-- **an unsolved general variable**: nothing is known about the callee, so it's reported as "type annotations needed" (see [Type Annotations Needed](#type-annotations-needed)), and the call has type `Error`.
-- **any other type** (an integer, `Bool`, a tuple): it's reported as "expected function", and the call has type `Error`.
+- If it's a function type `fn(p1, .., pn) -> r`, each argument `ai` is checked with `pi`, and must be `pi`. The call has type `r`. If the number of arguments is wrong, a mismatch is reported, and the arguments that have no parameter are still checked, with no expectation.
+- If it's `Bottom`, the callee never produces a value (as in `(return 1)(2)`), so the call never happens. It's accepted silently, and the call has type `Bottom`.
+- If it's `Error`, the callee's own error was already reported, so the call is accepted silently, and has type `Error`.
+- If it's an unsolved general variable, nothing is known about the callee, so it's reported as "type annotations needed" (see [Type Annotations Needed](#type-annotations-needed)), and the call has type `Error`.
+- If it's any other type (an integer, `Bool`, a tuple), it's reported as "expected function", and the call has type `Error`.
 
 In every case but the first, there are no parameters to check the arguments against, but they're still checked with no expectation, so that a mistake inside an argument is found too.
 
@@ -548,11 +542,11 @@ For the arithmetic and comparison operators, when `a` diverges (as in `(return 1
 
 | Code | Checks | Type of the expression |
 |---|---|---|
-| `5` | — | the expected integer type, or `?i` |
-| `true` | — | `Bool` |
+| `5` | none | the expected integer type, or `?i` |
+| `true` | none | `Bool` |
 | `(e1, .., en)` | if `(t1, .., tn)` is expected, each `ei` must be `ti` | `(ty(e1), .., ty(en))`; `()` for `()` |
 | `e.i` | `e` must be a tuple with an element at index `i` | the element's type |
-| `x` (a path) | — | the type of what `x` names |
+| `x` (a path) | none | the type of what `x` names |
 | `let x: T = e` | `e` must be `T` | `x: T` |
 | `let x = e` | `e` must be `?0` | `x: ?0` |
 | `if c { a } else { b }` | `c` must be `Bool`; `a`, `b` poured into one funnel | the merged type |
@@ -568,7 +562,7 @@ For the arithmetic and comparison operators, when `a` diverges (as in `(return 1
 | `return e` | `e` poured into the function's funnel | `Bottom` |
 | `loop { .. }` | each `break e` poured into the loop's funnel | the merged type, or `Bottom` if it never breaks |
 | `while c { .. }` | `c` must be `Bool` | `()` |
-| `continue` | — | `Bottom` |
+| `continue` | none | `Bottom` |
 
 ### Function and Constant Bodies
 
@@ -690,10 +684,8 @@ Semantic diagnostics come from three places, which `semantic_diagnostics_of` gat
 | `signature_diagnostics_of` | unknown types in signatures, and parameters that share a name | `semantic_analysis.rs` |
 | `file_diagnostics_of` | imports that point nowhere, and definitions in the same scope that share a name | `semantic_analysis.rs` |
 
-While walking a body, the type checker records each problem as an `UnresolvedSemanticDiagnostic`, which points at HIR handles rather than positions in the text, so that the `BodySemantics` stays unchanged when text only moves. A type mismatch records the expected and found types, and a **cause**: why that type was required (e.g., an `if` and `else` disagreeing, or a missing `else`).
+While walking a body, the type checker records each problem as an `UnresolvedSemanticDiagnostic`, which points at HIR handles instead of positions in the text, so the `BodySemantics` stays unchanged when text only moves. A type mismatch records the expected and found types, and a **cause**: why that type was required (e.g., an `if` and `else` disagreeing, or a missing `else`). The cause decides the message, e.g. "`if` and `else` have incompatible types".
 
-When a diagnostic is reported, it's **resolved** into a `Diagnostic` (via `.resolve(..)`), looking up its ranges through the `HirNodeRanges`. 
-
-Additionally, mismatches are annotated with a cause which decides its message, e.g. "`if` and `else` have incompatible types".
+When a diagnostic is reported, it's **resolved** into a `Diagnostic` (via `.resolve(..)`), which looks up its ranges through the `HirNodeRanges`.
 
 

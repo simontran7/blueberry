@@ -9,15 +9,15 @@ TO WRITE
 
 ### Parsing Expression
 
-Recursive descent parsing works remarkably well for parsing statements and declarations, but less so for expressions. This is because parsing expressions is tricky to get right: the parser must parse according to the language's **operator precedence** (which determines how tightly operators bind to their operands when multiple operators appear together) and **operator associativity** (which determines how operands are grouped when multiple operators of the same precedence level appear in sequence). For instance, consider the expression $8 - 4 - 2$: with left associativity, it becomes $(8 - 4) - 2 = 2$, but with right associativity, it becomes $8 - (4 - 2) = 6$. In programming languages, most arithmetic operators are left-associative (addition, subtraction, multiplication, division), while assignment and exponentiation are typically right-associative.
+Recursive descent works well for statements and declarations, but expressions are harder to get right: the parser must follow the language's **operator precedence** (which determines how tightly operators bind to their operands when multiple operators appear together) and **operator associativity** (which determines how operands are grouped when multiple operators of the same precedence level appear in sequence). For instance, consider the expression $8 - 4 - 2$: with left associativity, it becomes $(8 - 4) - 2 = 2$, but with right associativity, it becomes $8 - (4 - 2) = 6$. In programming languages, most arithmetic operators are left-associative (addition, subtraction, multiplication, division), while assignment and exponentiation are typically right-associative.
 
-To cleanly parse expressions, we can use a clever technique called **Top-down Operator Parsing**, also known as **Pratt Parsing**.
+For expressions, we use **top-down operator precedence parsing**, also known as **Pratt parsing**.
 
-At its core, Pratt parsing assigns each operator an integer called a **binding power** for each side that has an operand. An operator may have a left binding power, used to bind any operands on its left, and a right binding power, used to bind any operands on its right. An infix operator has a left binding power, and a right binding power, a prefix operator only has a right binding power, and a postfix operator only has a left binding power.
+Pratt parsing gives each operator an integer called a **binding power** for each side that takes an operand. The left binding power binds the operand on its left, and the right binding power binds the operand on its right. An infix operator has both, a prefix operator only has a right binding power, and a postfix operator only has a left one.
 
 Operator precedence is encoded in the magnitude of binding powers: the higher the precedence, the higher the binding power. When an operand has operators on either side, it binds to the one with the higher binding power.
 
-When infix operators of equal precedence are chained (e.g., as in `a + b - c`, where `b` is caught between `+` and `-` with equal operator precedence), an ambiguity arises: should `b` bind left, giving `(a + b) - c`, or right, giving `a + (b - c)`? This ambiguity is unique to infix operators, since prefix operators only have an operand on their right and postfix operators only on their left, so there is never a competition between two operators over the same operand. This is where associativity comes in. Left-associative operators group from the left - `a + b - c` becomes `(a + b) - c` - while right-associative operators group from the right, so `a ** b ** c` becomes `a ** (b ** c)`. To enforce this in Pratt parsing, each infix operator is assigned an asymmetric pair of binding powers. For a left-associative operator, the right binding power is set slightly higher than the left, pulling the contested operand toward the left operator. For a right-associative operator, the left binding power is set slightly higher, pulling the operand right.
+Chaining infix operators of equal precedence is ambiguous. In `a + b - c`, `b` sits between `+` and `-`, which have the same precedence: should `b` bind left, giving `(a + b) - c`, or right, giving `a + (b - c)`? Only infix operators have this problem. A prefix operator only has an operand on its right and a postfix operator only on its left, so two of them never compete for the same operand. Associativity settles it. Left-associative operators group from the left (`a + b - c` becomes `(a + b) - c`), and right-associative operators group from the right (`a ** b ** c` becomes `a ** (b ** c)`). Pratt parsing enforces this by giving each infix operator an asymmetric pair of binding powers. For a left-associative operator, the right binding power is set slightly higher than the left, pulling the contested operand toward the left operator. For a right-associative operator, the left binding power is set slightly higher, pulling the operand right.
 
 The following depicts the relationship between operator precedence and binding power (from low to high) for the basic arithmetic operators:
 
@@ -31,7 +31,7 @@ operator      precedence    associativity    left bp    right bp
 = (assign)    lowest        right              1           0
 ```
 
-Pratt parsing occurs in the `parse_expression()`, and boils down to the following:
+Pratt parsing happens in `parse_expression()`, which boils down to this:
 
 ```text
 func parse_expression(min_bp) {
@@ -47,24 +47,22 @@ func parse_expression(min_bp) {
 }
 ```
 
-Intuitively, Pratt parsing builds an imaginary right-leaning spine while each successive operator binds strictly tighter than the last (`peek().left_bp > min_bp`). As soon as an operator breaks this monotonically increasing streak, the recursion unwinds back up the spine until it locates the frame - and therefore the position in the tree - where that operator belongs.
+Intuitively, Pratt parsing builds an imaginary right-leaning spine for as long as each operator binds strictly tighter than the one before it (`peek().left_bp > min_bp`). When an operator breaks this increasing streak, the recursion unwinds back up the spine until it reaches the frame (and so the position in the tree) where that operator belongs.
 
-The line `lhs = nud()` parses the first token with no left context. The `nud()` function creates nodes for literals, unary operations, grouped expressions, and so on.
+`lhs = nud()` parses the first token, which has nothing to its left. `nud()` creates the nodes for literals, unary operations, grouped expressions, and so on.
 
-The while loop is the mechanism that builds the monotonically increasing streak of operators. If the current operator's left binding power is strictly greater than `min_bp`, we advance past the operator and recurse for its right-hand side, passing in the operator's right binding power as the next `min_bp`.
+The while loop builds the increasing streak of operators. If the current operator's left binding power is strictly greater than `min_bp`, we advance past the operator and recurse for its right-hand side, passing the operator's right binding power as the next `min_bp`.
 
 ```text
 operator = advance()
 rhs = parse_expression(operator.right_bp)
 ```
 
-This is why the condition checks the _left_ binding power: since the parser processes tokens left to right, each operand sits between two operators - the one that came before it and the one that comes after. These two operators compete for that operand. The previous operator pulls using its right binding power, and the current operator pulls using its left binding power, and so, they face each other across the operand. `min_bp` carries the previous operator's right binding power into the recursive call, so `peek().left_bp > min_bp` is really asking: "does the current operator bind this operand more tightly than the previous one?"
+The condition checks the _left_ binding power because of how operands sit between operators. The parser reads tokens left to right, so each operand has an operator before it and an operator after it, and the two compete for it. The previous operator pulls with its right binding power and the current operator pulls with its left, so they face each other across the operand. `min_bp` carries the previous operator's right binding power into the recursive call, so `peek().left_bp > min_bp` asks: "does the current operator bind this operand more tightly than the previous one?"
 
-When `peek().left_bp <= min_bp`, we return `left`. For a barebone expression like a literal, we never recurse in the first place, so this simply returns the atom itself. But for infix expressions, returning `left` pops a stack frame off the call stack, handing the subtree back to a parent frame whose while loop can then locate where the next operator belongs in the tree - effectively unwinding up an imaginary right-leaning spine (created by increasing precedence) until we reach a frame whose `min_bp` is low enough to claim the operator. Everything the recursion built on the way down - every subtree handed back through those popped frames - becomes the left child of that operator.
+When `peek().left_bp <= min_bp`, we return `lhs`. For a bare expression like a literal, we never recurse, so this returns the atom itself. For an infix expression, returning `lhs` pops a frame off the call stack and hands the subtree back to the parent frame, whose while loop then looks for where the next operator belongs. This unwinds up the right-leaning spine until a frame's `min_bp` is low enough to claim the operator. Everything the recursion built on the way down, every subtree handed back through those popped frames, becomes that operator's left child.
 
-The main change is breaking the while loop paragraph into two: one for _what_ it does (with the code snippet right there), and a separate one for _why_ it checks left binding power. This keeps the code-intuition interleaving without burying the explanation in a parenthetical.
-
-**Example**: Consider the expression `a > b + c * d == e`.
+For example, here is how `a > b + c * d == e` is parsed:
 
 ```text
 Frame 1: parse_expression(0)
@@ -217,10 +215,10 @@ Node is now:
       c   d
 ```
 
-Lastly, the initial call being `parse_expression(0)` because `0` is the lowest possible binding power, which allows every operator to pass the `bp(peek()) > 0` check, and thus ensures the outermost stack frame can `bump()` any operator it encounters.
+The first call is `parse_expression(0)`. `0` is the lowest binding power, so every operator passes the `peek().left_bp > 0` check, and the outermost frame can consume any operator it meets.
 
 > [!NOTE]
-> We use a `while` instead of an `if` so that after a recursive call returns, the frame re-checks whether the next operator still passes `peek().left_bp > min_bp`. Without it, each frame could only claim one operator before returning, which means operators that unwind back to that frame's precedence level would be abandoned.
+> The loop is a `while` so that after a recursive call returns, the frame checks again whether the next operator passes `peek().left_bp > min_bp`. With an `if`, each frame could only claim one operator before returning, and an operator that unwinds back to that frame's precedence level would be dropped.
 
 > [!NOTE]
-> Top-down operator precedence (a.k.a. Pratt parsing) is similar to precedence climbing and the Shunting Yard. Pratt differs from precedence climbing in that the latter uses a precedence table while the former uses explicit binding powers. The Shunting Yard algorithm differs from Pratt parsing through the use of an explicit stack, rather than the implicit call stack used in Pratt parsing.
+> Pratt parsing is close to precedence climbing and to the shunting yard algorithm. Precedence climbing uses a precedence table where Pratt parsing uses explicit binding powers. The shunting yard algorithm keeps an explicit stack, where Pratt parsing uses the call stack.

@@ -18,7 +18,7 @@
 - Rust
 - LLVM 22
 
-If `llvm-config` (from LLVM 22) isn't on your `PATH`, which is the case by default with Homebrew and `apt`, point the build at LLVM's install directory with `LLVM_SYS_221_PREFIX`:
+Homebrew and `apt` don't put LLVM 22's `llvm-config` on your `PATH` by default. If it isn't there, set `LLVM_SYS_221_PREFIX` to LLVM's install directory:
 
 ```bash
 # macOS (brew install llvm@22)
@@ -28,7 +28,7 @@ export LLVM_SYS_221_PREFIX="$(brew --prefix llvm@22)"
 export LLVM_SYS_221_PREFIX=/usr/lib/llvm-22
 ```
 
-To set it once for every `cargo` command, add it to `~/.cargo/config.toml` instead:
+To set it for every `cargo` command, add it to `~/.cargo/config.toml` instead:
 
 ```toml
 [env]
@@ -37,13 +37,13 @@ LLVM_SYS_221_PREFIX = "/usr/lib/llvm-22"  # or the output of `brew --prefix llvm
 
 ### Steps
 
-1. Git clone the repository
+1. Clone the repository
 
 ```bash
 git clone https://github.com/simontran7/blueberry.git
 ```
 
-2. Change directory 
+2. Enter its directory
 
 ```bash
 cd blueberry/
@@ -58,3 +58,4 @@ cargo build
 ## Docs
 
 See [docs/](docs/README.md) for the compiler's architecture, how to test it, and its style guide.
+

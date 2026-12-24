@@ -1,7 +1,7 @@
-use crate::core::mir_construction::mir::{BlockHandle, MirBody, ValueHandle};
-use crate::core::mir_construction::mir_body_builder::MirBodyBuilder;
+use crate::core::mir_construction::mir::{BlockHandle, MirBody, SsaValueHandle};
+use crate::core::mir_construction::mir_body_builder::{MirBodyBuilder, SsaConstruction};
 use crate::core::semantic_analysis::ast_lowering::nodes::{
-    self, ExpressionHandle, LocalBindingHandle, StatementHandle,
+    self, ExpressionHandle, StatementHandle,
 };
 use crate::core::semantic_analysis::name_resolution::resolver::Resolution;
 use crate::core::semantic_analysis::type_checking::type_checker::BodySemantics;
@@ -9,65 +9,74 @@ use crate::core::semantic_analysis::type_checking::types::{Ty, TyKind};
 
 pub(crate) struct HirLowerer<'a, 'db> {
     db: &'db dyn crate::Db,
-    body: &'a nodes::Body<'db>,
+    hir: &'a nodes::Body<'db>,
     semantics: &'a BodySemantics<'db>,
     builder: MirBodyBuilder<'db>,
     loop_frames: Vec<LoopFrame>,
 }
 
 struct LoopFrame {
+    /// the block `continue` jumps to
     header_handle: BlockHandle,
+    /// the block `break` jumps to. Also carries the break value as a block parameter.
     exit_handle: BlockHandle,
-    exit_is_branched_to: bool,
+    /// whether any `break` jumps to the exit block. If none does, the exit block is never
+    /// added, and the loop produces no value.
+    exit_is_reachable: bool,
 }
+
+/// The value an expression lowered to, or `None` if it's zero-sized.
+type Lowered = Result<Option<SsaValueHandle>, Diverged>;
+
+/// Control flow ended while lowering an expression, so the code after it never runs.
+struct Diverged;
 
 impl<'a, 'db> HirLowerer<'a, 'db> {
     pub(crate) fn new(
         db: &'db dyn crate::Db,
-        body: &'a nodes::Body<'db>,
+        hir: &'a nodes::Body<'db>,
         semantics: &'a BodySemantics<'db>,
     ) -> Self {
         Self {
             db,
-            body,
+            hir,
             semantics,
             builder: MirBodyBuilder::new(),
             loop_frames: Vec::new(),
         }
     }
 
-    pub(crate) fn lower_body(mut self) -> MirBody<'db> {
-        let body = self.body;
+    pub(crate) fn lower(mut self) -> MirBody<'db> {
         let entry_block_handle = self.builder.create_block();
         self.builder.add_block(entry_block_handle);
         self.builder.seal_block(entry_block_handle);
 
-        for &binding_handle in body.parameters() {
-            let ty = self.semantics.local_binding_type(binding_handle);
+        for &parameter_handle in self.hir.parameters() {
+            let ty = self.semantics.local_binding_type(parameter_handle);
             if ty.is_zero_sized(self.db) {
                 continue;
             }
-            self.builder.declare_variable(binding_handle, ty);
-            let lowered_value_handle = self.builder.append_block_parameter(entry_block_handle, ty);
+            self.builder.declare_variable(parameter_handle, ty);
+            let block_parameter_handle =
+                self.builder.append_block_parameter(entry_block_handle, ty);
             self.builder
-                .write_variable(binding_handle, lowered_value_handle);
+                .write_variable(parameter_handle, block_parameter_handle);
         }
 
-        let tail_value_handle = self.lower_expression(body.root());
-
-        if !self.builder.is_filled() {
-            self.builder.emit_return(tail_value_handle.as_slice());
+        if let Ok(tail_ssa_handle) = self.lower_expression(self.hir.root()) {
+            self.builder
+                .emit_return(tail_ssa_handle.as_slice(), self.hir.root());
         }
 
         self.builder.finish()
     }
 
-    fn lower_statement(&mut self, statement_handle: StatementHandle) {
-        match self.body.store().statement(statement_handle) {
+    fn lower_statement(&mut self, statement_handle: StatementHandle) -> Result<(), Diverged> {
+        match self.hir.store().statement(statement_handle) {
             nodes::Statement::Expression {
                 expression_handle, ..
             } => {
-                self.lower_expression(*expression_handle);
+                self.lower_expression(*expression_handle)?;
             }
             nodes::Statement::Let {
                 name_handle,
@@ -76,192 +85,253 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
             } => {
                 let ty = self.semantics.local_binding_type(*name_handle);
                 self.builder.declare_variable(*name_handle, ty);
-                let lowered_value_handle = self.lower_expression(*initializer_handle);
-                self.write_local(*name_handle, lowered_value_handle);
+                let initializer_ssa_handle = self.lower_expression(*initializer_handle)?;
+                if let Some(initializer_ssa_handle) = initializer_ssa_handle {
+                    self.builder
+                        .write_variable(*name_handle, initializer_ssa_handle); // from here on, the name stands for the initializer's value
+                }
             }
             nodes::Statement::Definition => {
                 // nested definitions are lowered as separate MIR bodies
             }
         }
+        Ok(())
     }
 
-    fn lower_expression(&mut self, expression_handle: ExpressionHandle) -> Option<ValueHandle> {
-        let body = self.body;
+    fn lower_expression(&mut self, expression_handle: ExpressionHandle) -> Lowered {
         let ty = self.semantics.expression_type(expression_handle);
-        match body.store().expression(expression_handle) {
+        match self.hir.store().expression(expression_handle) {
             nodes::Expression::Error => {
                 unreachable!("MIR is only built for bodies without errors")
             }
-            nodes::Expression::Tuple { element_run } => {
-                self.lower_tuple(body.store().expression_handles(*element_run), ty)
-            }
+            nodes::Expression::Tuple { element_run } => self.lower_tuple(
+                expression_handle,
+                self.hir.store().expression_handles(*element_run),
+                ty,
+            ),
             nodes::Expression::Field {
                 receiver_handle,
                 name,
             } => self.lower_field(
+                expression_handle,
                 *receiver_handle,
                 name.unwrap().as_tuple_index(self.db).unwrap(),
                 ty,
             ),
-            nodes::Expression::Boolean(value) => {
-                Some(self.builder.emit_boolean_literal(*value, ty))
-            }
-            nodes::Expression::Integer { magnitude } => {
-                Some(self.builder.emit_integer_literal(magnitude.unwrap(), ty))
-            }
+            nodes::Expression::Boolean(value) => Ok(Some(self.builder.emit_boolean_literal(
+                *value,
+                ty,
+                expression_handle,
+            ))),
+            nodes::Expression::Integer { magnitude } => Ok(Some(
+                self.builder
+                    .emit_integer_literal(magnitude.unwrap(), ty, expression_handle),
+            )),
             nodes::Expression::UnaryOperation {
                 operator,
                 operand_handle,
-            } => self.lower_unary_operation(*operator, *operand_handle, ty),
+            } => self.lower_unary_operation(expression_handle, *operator, *operand_handle, ty),
             nodes::Expression::BinaryOperation {
                 lhs_handle,
                 operator,
                 rhs_handle,
             } => {
                 let operator = operator.unwrap();
-                self.lower_binary_operation(operator, *lhs_handle, *rhs_handle, ty)
+                self.lower_binary_operation(
+                    expression_handle,
+                    operator,
+                    *lhs_handle,
+                    *rhs_handle,
+                    ty,
+                )
             }
             nodes::Expression::Path(_) => self.lower_path(expression_handle, ty),
             nodes::Expression::Assignment {
                 target_handle,
                 value_handle,
-            } => self.lower_assign(*target_handle, *value_handle),
-            nodes::Expression::Return { value_handle } => self.lower_return(*value_handle),
+            } => self.lower_assign(expression_handle, *target_handle, *value_handle),
+            nodes::Expression::Return { value_handle } => {
+                self.lower_return(expression_handle, *value_handle)
+            }
             nodes::Expression::Call {
                 callee_handle,
                 argument_run,
             } => self.lower_call(
+                expression_handle,
                 *callee_handle,
-                body.store().expression_handles(*argument_run),
+                self.hir.store().expression_handles(*argument_run),
                 ty,
             ),
             nodes::Expression::Block {
                 statement_run,
                 tail_handle,
                 ..
-            } => self.lower_block(body.store().statement_handles(*statement_run), *tail_handle),
+            } => self.lower_block(
+                self.hir.store().statement_handles(*statement_run),
+                *tail_handle,
+            ),
             nodes::Expression::If {
                 condition_handle,
                 then_branch_handle,
                 else_branch_handle,
             } => self.lower_if_expression(
+                expression_handle,
                 *condition_handle,
                 *then_branch_handle,
                 *else_branch_handle,
                 ty,
             ),
-            nodes::Expression::Loop { body_handle, .. } => self.lower_loop(*body_handle, ty),
-            nodes::Expression::Break { value_handle } => self.lower_break(*value_handle),
-            nodes::Expression::Continue => self.lower_continue(),
+            nodes::Expression::Loop { body_handle, .. } => {
+                self.lower_loop(expression_handle, *body_handle, ty)
+            }
+            nodes::Expression::Break { value_handle } => {
+                self.lower_break(expression_handle, *value_handle)
+            }
+            nodes::Expression::Continue => self.lower_continue(expression_handle),
+        }
+    }
+
+    fn lower_optional_expression(
+        &mut self,
+        expression_handle: Option<ExpressionHandle>,
+    ) -> Lowered {
+        match expression_handle {
+            Some(expression_handle) => self.lower_expression(expression_handle),
+            None => Ok(None),
         }
     }
 
     fn lower_tuple(
         &mut self,
+        expression_handle: ExpressionHandle,
         element_handles: &[ExpressionHandle],
         ty: Ty<'db>,
-    ) -> Option<ValueHandle> {
-        let mut element_value_handles = Vec::with_capacity(element_handles.len());
+    ) -> Lowered {
+        let mut element_ssa_handles = Vec::with_capacity(element_handles.len());
         for &element_handle in element_handles {
-            let element_value_handle = self.lower_expression(element_handle);
-            if self.builder.is_filled() {
-                return None;
-            }
-            element_value_handles.extend(element_value_handle);
+            element_ssa_handles.extend(self.lower_expression(element_handle)?);
         }
         if ty.is_zero_sized(self.db) {
-            return None;
+            return Ok(None);
         }
-        Some(self.builder.emit_tuple(&element_value_handles, ty))
+        Ok(Some(self.builder.emit_tuple(
+            &element_ssa_handles,
+            ty,
+            expression_handle,
+        )))
     }
 
     fn lower_field(
         &mut self,
+        expression_handle: ExpressionHandle,
         receiver_handle: ExpressionHandle,
         index: u32,
         ty: Ty<'db>,
-    ) -> Option<ValueHandle> {
-        let receiver_value_handle = self.lower_expression(receiver_handle);
-        if self.builder.is_filled() || ty.is_zero_sized(self.db) {
-            return None;
+    ) -> Lowered {
+        let receiver_ssa_handle = self.lower_expression(receiver_handle)?;
+        if ty.is_zero_sized(self.db) {
+            return Ok(None);
         }
-        Some(
-            self.builder
-                .emit_extract_field(receiver_value_handle.unwrap(), index, ty),
-        )
+        Ok(Some(self.builder.emit_extract_field(
+            receiver_ssa_handle.unwrap(),
+            index,
+            ty,
+            expression_handle,
+        )))
     }
 
     fn lower_unary_operation(
         &mut self,
+        expression_handle: ExpressionHandle,
         operator: nodes::UnaryOperator,
         operand_handle: ExpressionHandle,
         ty: Ty<'db>,
-    ) -> Option<ValueHandle> {
-        let operand_value_handle = self.lower_expression(operand_handle)?;
-        Some(self.builder.emit_unary(operator, operand_value_handle, ty))
+    ) -> Lowered {
+        let operand_ssa_handle = self.lower_expression(operand_handle)?.unwrap();
+        Ok(Some(self.builder.emit_unary(
+            operator,
+            operand_ssa_handle,
+            ty,
+            expression_handle,
+        )))
     }
 
     fn lower_binary_operation(
         &mut self,
+        expression_handle: ExpressionHandle,
         operator: nodes::BinaryOperator,
         lhs_handle: ExpressionHandle,
         rhs_handle: ExpressionHandle,
         ty: Ty<'db>,
-    ) -> Option<ValueHandle> {
+    ) -> Lowered {
         match operator {
-            nodes::BinaryOperator::And | nodes::BinaryOperator::Or => {
-                self.lower_short_circuiting_expression(operator, lhs_handle, rhs_handle, ty)
-            }
+            nodes::BinaryOperator::And | nodes::BinaryOperator::Or => self
+                .lower_short_circuiting_expression(
+                    expression_handle,
+                    operator,
+                    lhs_handle,
+                    rhs_handle,
+                    ty,
+                ),
             _ => {
-                let lhs_value_handle = self.lower_expression(lhs_handle);
-                if self.builder.is_filled() {
-                    return None;
-                }
-                let rhs_value_handle = self.lower_expression(rhs_handle);
-                if self.builder.is_filled() {
-                    return None;
-                }
-                if let (Some(lhs_value_handle), Some(rhs_value_handle)) =
-                    (lhs_value_handle, rhs_value_handle)
-                {
-                    Some(
-                        self.builder
-                            .emit_binary(operator, lhs_value_handle, rhs_value_handle, ty),
-                    )
-                } else {
-                    let value = matches!(
-                        operator,
-                        nodes::BinaryOperator::Eq
-                            | nodes::BinaryOperator::Le
-                            | nodes::BinaryOperator::Ge
-                    );
-                    Some(self.builder.emit_boolean_literal(value, ty))
+                let lhs_ssa_handle = self.lower_expression(lhs_handle)?;
+                let rhs_ssa_handle = self.lower_expression(rhs_handle)?;
+                match (lhs_ssa_handle, rhs_ssa_handle) {
+                    (Some(lhs_ssa_handle), Some(rhs_ssa_handle)) => {
+                        Ok(Some(self.builder.emit_binary(
+                            operator,
+                            lhs_ssa_handle,
+                            rhs_ssa_handle,
+                            ty,
+                            expression_handle,
+                        )))
+                    }
+                    // both operands are zero-sized, so they're always equal, and the operators that
+                    // accept equality are true
+                    (None, None) => {
+                        let value = matches!(
+                            operator,
+                            nodes::BinaryOperator::Eq
+                                | nodes::BinaryOperator::Le
+                                | nodes::BinaryOperator::Ge
+                        );
+                        Ok(Some(self.builder.emit_boolean_literal(
+                            value,
+                            ty,
+                            expression_handle,
+                        )))
+                    }
+                    _ => unreachable!(
+                        "semantic analysis already rejects operands of different types"
+                    ),
                 }
             }
         }
     }
 
-    fn lower_path(
-        &mut self,
-        expression_handle: ExpressionHandle,
-        ty: Ty<'db>,
-    ) -> Option<ValueHandle> {
+    fn lower_path(&mut self, expression_handle: ExpressionHandle, ty: Ty<'db>) -> Lowered {
         match self.semantics.path_resolution(expression_handle).unwrap() {
             Resolution::Local(binding_handle) => {
                 if ty.is_zero_sized(self.db) {
-                    return None;
+                    return Ok(None);
                 }
-                Some(self.builder.read_variable(binding_handle))
+                Ok(Some(self.builder.read_variable(binding_handle)))
             }
             Resolution::Constant(constant) => {
                 if ty.is_zero_sized(self.db) {
-                    return None;
+                    return Ok(None);
                 }
-                Some(self.builder.emit_constant(constant, ty))
+                Ok(Some(self.builder.emit_constant(
+                    constant,
+                    ty,
+                    expression_handle,
+                )))
             }
-            Resolution::Function(function) => {
-                Some(self.builder.emit_function_address(function, ty))
-            }
+            Resolution::Function(function) => Ok(Some(self.builder.emit_function_address(
+                function,
+                ty,
+                expression_handle,
+            ))),
             Resolution::Module(_) => {
                 unreachable!("semantic analysis already rejects modules used as values")
             }
@@ -273,15 +343,16 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
 
     fn lower_assign(
         &mut self,
+        expression_handle: ExpressionHandle,
         target_handle: ExpressionHandle,
         value_handle: ExpressionHandle,
-    ) -> Option<ValueHandle> {
+    ) -> Lowered {
         let mut indices = Vec::new();
         let mut base_handle = target_handle;
         while let nodes::Expression::Field {
             receiver_handle,
             name,
-        } = self.body.store().expression(base_handle)
+        } = self.hir.store().expression(base_handle)
         {
             indices.push(name.unwrap().as_tuple_index(self.db).unwrap());
             base_handle = *receiver_handle;
@@ -294,62 +365,84 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
                 "semantic analysis already rejects assignments whose target isn't a local binding"
             );
         };
-        let lowered_value_handle = self.lower_expression(value_handle);
-        if self.builder.is_filled() {
-            return None;
-        }
-        let lowered_value_handle = lowered_value_handle?;
+        let Some(value_ssa_handle) = self.lower_expression(value_handle)? else {
+            return Ok(None);
+        };
 
         let base_ty = self.semantics.expression_type(base_handle);
-        let base_value_handle = self.builder.read_variable(binding_handle);
-        let new_base_handle =
-            self.insert_field(base_value_handle, base_ty, &indices, lowered_value_handle);
-        self.write_local(binding_handle, Some(new_base_handle));
-        None
+        let base_ssa_handle = self.builder.read_variable(binding_handle);
+        let new_base_ssa_handle = self.insert_field(
+            expression_handle,
+            base_ssa_handle,
+            base_ty,
+            &indices,
+            value_ssa_handle,
+        );
+        self.builder
+            .write_variable(binding_handle, new_base_ssa_handle);
+        Ok(None)
     }
 
     fn insert_field(
         &mut self,
-        tuple_handle: ValueHandle,
+        expression_handle: ExpressionHandle,
+        tuple_ssa_handle: SsaValueHandle,
         tuple_ty: Ty<'db>,
         indices: &[u32],
-        lowered_value_handle: ValueHandle,
-    ) -> ValueHandle {
+        value_ssa_handle: SsaValueHandle,
+    ) -> SsaValueHandle {
         let Some((&index, rest)) = indices.split_first() else {
-            return lowered_value_handle;
+            return value_ssa_handle;
         };
         let TyKind::Tuple(elements) = tuple_ty.kind(self.db) else {
             unreachable!("semantic analysis already rejects fields of non-tuples");
         };
         let element_ty = elements[index as usize];
-        let element_value_handle = if rest.is_empty() {
-            lowered_value_handle
+        let element_ssa_handle = if rest.is_empty() {
+            value_ssa_handle
         } else {
-            let element_value_handle =
-                self.builder
-                    .emit_extract_field(tuple_handle, index, element_ty);
-            self.insert_field(element_value_handle, element_ty, rest, lowered_value_handle)
+            let element_ssa_handle = self.builder.emit_extract_field(
+                tuple_ssa_handle,
+                index,
+                element_ty,
+                expression_handle,
+            );
+            self.insert_field(
+                expression_handle,
+                element_ssa_handle,
+                element_ty,
+                rest,
+                value_ssa_handle,
+            )
         };
-        self.builder
-            .emit_insert_field(tuple_handle, element_value_handle, index, tuple_ty)
+        self.builder.emit_insert_field(
+            tuple_ssa_handle,
+            element_ssa_handle,
+            index,
+            tuple_ty,
+            expression_handle,
+        )
     }
 
-    fn lower_return(&mut self, value_handle: Option<ExpressionHandle>) -> Option<ValueHandle> {
-        let lowered_value_handle =
-            value_handle.and_then(|value_handle| self.lower_expression(value_handle));
-        if !self.builder.is_filled() {
-            self.builder.emit_return(lowered_value_handle.as_slice());
-        }
-        None
+    fn lower_return(
+        &mut self,
+        expression_handle: ExpressionHandle,
+        value_handle: Option<ExpressionHandle>,
+    ) -> Lowered {
+        let value_ssa_handle = self.lower_optional_expression(value_handle)?;
+        self.builder
+            .emit_return(value_ssa_handle.as_slice(), expression_handle);
+        Err(Diverged)
     }
 
     fn lower_call(
         &mut self,
+        expression_handle: ExpressionHandle,
         callee_handle: ExpressionHandle,
         argument_handles: &[ExpressionHandle],
         ty: Ty<'db>,
-    ) -> Option<ValueHandle> {
-        let function = match self.body.store().expression(callee_handle) {
+    ) -> Lowered {
+        let function = match self.hir.store().expression(callee_handle) {
             nodes::Expression::Path(_) => {
                 match self.semantics.path_resolution(callee_handle).unwrap() {
                     Resolution::Function(function) => Some(function),
@@ -362,20 +455,12 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
             _ => None,
         };
 
-        let mut operand_value_handles = Vec::new();
+        let mut operand_ssa_handles = Vec::new();
         if function.is_none() {
-            let callee_value_handle = self.lower_expression(callee_handle);
-            if self.builder.is_filled() {
-                return None;
-            }
-            operand_value_handles.push(callee_value_handle.unwrap());
+            operand_ssa_handles.push(self.lower_expression(callee_handle)?.unwrap());
         }
         for &argument_handle in argument_handles {
-            let argument_value_handle = self.lower_expression(argument_handle);
-            if self.builder.is_filled() {
-                return None;
-            }
-            operand_value_handles.extend(argument_value_handle);
+            operand_ssa_handles.extend(self.lower_expression(argument_handle)?);
         }
 
         let result_type = if ty.is_zero_sized(self.db) || ty.is_bottom(self.db) {
@@ -384,34 +469,36 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
             Some(ty)
         };
         let result_handle = match function {
-            Some(function) => self
-                .builder
-                .emit_call(function, &operand_value_handles, result_type),
-            None => self
-                .builder
-                .emit_call_indirect(&operand_value_handles, result_type),
+            Some(function) => self.builder.emit_call(
+                function,
+                &operand_ssa_handles,
+                result_type,
+                expression_handle,
+            ),
+            None => self.builder.emit_call_indirect(
+                &operand_ssa_handles,
+                result_type,
+                expression_handle,
+            ),
         };
 
         if ty.is_bottom(self.db) {
-            self.builder.emit_unreachable();
-            return None;
+            self.builder.emit_unreachable(expression_handle);
+            return Err(Diverged);
         }
 
-        result_handle
+        Ok(result_handle)
     }
 
     fn lower_block(
         &mut self,
         statement_handles: &[StatementHandle],
         tail_handle: Option<ExpressionHandle>,
-    ) -> Option<ValueHandle> {
+    ) -> Lowered {
         for &statement_handle in statement_handles {
-            self.lower_statement(statement_handle);
-            if self.builder.is_filled() {
-                return None;
-            }
+            self.lower_statement(statement_handle)?;
         }
-        tail_handle.and_then(|tail_handle| self.lower_expression(tail_handle))
+        self.lower_optional_expression(tail_handle)
     }
 
     // If with else:
@@ -433,15 +520,13 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
     //                 [merge block]
     fn lower_if_expression(
         &mut self,
+        expression_handle: ExpressionHandle,
         condition_handle: ExpressionHandle,
         then_branch_handle: ExpressionHandle,
         else_branch_handle: Option<ExpressionHandle>,
         ty: Ty<'db>,
-    ) -> Option<ValueHandle> {
-        let condition_value_handle = self.lower_expression(condition_handle)?;
-        if self.builder.is_filled() {
-            return None;
-        }
+    ) -> Lowered {
+        let condition_ssa_handle = self.lower_expression(condition_handle)?.unwrap();
 
         let produces_value = !ty.is_zero_sized(self.db) && !ty.is_bottom(self.db);
 
@@ -453,26 +538,28 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
             produces_value.then(|| self.builder.append_block_parameter(merge_block_handle, ty));
 
         self.builder.emit_conditional_branch(
-            condition_value_handle,
+            condition_ssa_handle,
             then_block_handle,
             &[],
             else_block_handle.unwrap_or(merge_block_handle),
             &[],
+            expression_handle,
         );
 
         self.builder.add_block(then_block_handle);
         self.builder.seal_block(then_block_handle);
 
-        let then_value_handle = self.lower_expression(then_branch_handle);
-
         let mut merge_has_predecessor = false;
-        if !self.builder.is_filled() {
-            let block_argument_handles = match then_value_handle {
-                Some(then_value_handle) if produces_value => vec![then_value_handle],
+        if let Ok(then_ssa_handle) = self.lower_expression(then_branch_handle) {
+            let block_argument_handles = match then_ssa_handle {
+                Some(then_ssa_handle) if produces_value => vec![then_ssa_handle],
                 _ => vec![],
             };
-            self.builder
-                .emit_jump(merge_block_handle, &block_argument_handles);
+            self.builder.emit_jump(
+                merge_block_handle,
+                &block_argument_handles,
+                expression_handle,
+            );
             merge_has_predecessor = true;
         }
 
@@ -482,14 +569,16 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
             self.builder.add_block(else_block_handle);
             self.builder.seal_block(else_block_handle);
 
-            let else_value_handle = self.lower_expression(else_branch_handle);
-
-            if !self.builder.is_filled() {
-                match else_value_handle {
-                    Some(else_value_handle) if produces_value => self
+            if let Ok(else_ssa_handle) = self.lower_expression(else_branch_handle) {
+                match else_ssa_handle {
+                    Some(else_ssa_handle) if produces_value => self.builder.emit_jump(
+                        merge_block_handle,
+                        &[else_ssa_handle],
+                        expression_handle,
+                    ),
+                    _ => self
                         .builder
-                        .emit_jump(merge_block_handle, &[else_value_handle]),
-                    _ => self.builder.emit_jump(merge_block_handle, &[]),
+                        .emit_jump(merge_block_handle, &[], expression_handle),
                 };
                 merge_has_predecessor = true;
             }
@@ -497,15 +586,15 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
             merge_has_predecessor = true;
         }
 
-        // if the `then` and `else` blocks contain an explicit `return`
+        // both branches diverged
         if !merge_has_predecessor {
-            return None;
+            return Err(Diverged);
         }
 
         self.builder.add_block(merge_block_handle);
         self.builder.seal_block(merge_block_handle);
 
-        block_parameter_handle
+        Ok(block_parameter_handle)
     }
 
     //             [lhs block]
@@ -517,15 +606,13 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
     //           [merge block]
     fn lower_short_circuiting_expression(
         &mut self,
+        expression_handle: ExpressionHandle,
         operator: nodes::BinaryOperator,
         lhs_handle: ExpressionHandle,
         rhs_handle: ExpressionHandle,
         ty: Ty<'db>,
-    ) -> Option<ValueHandle> {
-        let lhs_value_handle = self.lower_expression(lhs_handle)?;
-        if self.builder.is_filled() {
-            return None;
-        }
+    ) -> Lowered {
+        let lhs_ssa_handle = self.lower_expression(lhs_handle)?.unwrap();
 
         let rhs_block_handle = self.builder.create_block();
         let merge_block_handle = self.builder.create_block();
@@ -535,19 +622,21 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         match operator {
             // `lhs and rhs` desugars to `if lhs { rhs } else { lhs }`
             nodes::BinaryOperator::And => self.builder.emit_conditional_branch(
-                lhs_value_handle,
+                lhs_ssa_handle,
                 rhs_block_handle,
                 &[],
                 merge_block_handle,
-                &[lhs_value_handle],
+                &[lhs_ssa_handle],
+                expression_handle,
             ),
             // `lhs or rhs` desugars to `if lhs { lhs } else { rhs }`
             nodes::BinaryOperator::Or => self.builder.emit_conditional_branch(
-                lhs_value_handle,
+                lhs_ssa_handle,
                 merge_block_handle,
-                &[lhs_value_handle],
+                &[lhs_ssa_handle],
                 rhs_block_handle,
                 &[],
+                expression_handle,
             ),
             _ => unreachable!("short-circuit expressions can only contain `and` or `or` operators"),
         };
@@ -555,18 +644,16 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         self.builder.add_block(rhs_block_handle);
         self.builder.seal_block(rhs_block_handle);
 
-        let rhs_value_handle = self.lower_expression(rhs_handle);
-
-        if !self.builder.is_filled() {
-            let rhs_value_handle = rhs_value_handle.unwrap();
+        if let Ok(rhs_ssa_handle) = self.lower_expression(rhs_handle) {
+            let rhs_ssa_handle = rhs_ssa_handle.unwrap();
             self.builder
-                .emit_jump(merge_block_handle, &[rhs_value_handle]);
+                .emit_jump(merge_block_handle, &[rhs_ssa_handle], expression_handle);
         }
 
         self.builder.add_block(merge_block_handle);
         self.builder.seal_block(merge_block_handle);
 
-        Some(block_parameter_handle)
+        Ok(Some(block_parameter_handle))
     }
 
     // [pre-loop block]
@@ -579,7 +666,12 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
     //           |              \     |
     //           v                +---+
     //      [exit block]
-    fn lower_loop(&mut self, body_handle: ExpressionHandle, ty: Ty<'db>) -> Option<ValueHandle> {
+    fn lower_loop(
+        &mut self,
+        expression_handle: ExpressionHandle,
+        body_handle: ExpressionHandle,
+        ty: Ty<'db>,
+    ) -> Lowered {
         let body_block_handle = self.builder.create_block();
         let exit_block_handle = self.builder.create_block();
 
@@ -587,7 +679,8 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         // must happen in this order, since emitting the jump moves nothing, so emitting it
         // after switching would append it as body_block_handle's own first instruction (a
         // self-jump) instead of the preceding block's terminator
-        self.builder.emit_jump(body_block_handle, &[]);
+        self.builder
+            .emit_jump(body_block_handle, &[], expression_handle);
         self.builder.add_block(body_block_handle);
 
         // do NOT seal body_block_handle here, as the back-edge hasn't been emitted yet
@@ -600,69 +693,52 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         self.loop_frames.push(LoopFrame {
             header_handle: body_block_handle,
             exit_handle: exit_block_handle,
-            exit_is_branched_to: false, // only a `break` can make exit reachable
+            exit_is_reachable: false, // only a `break` can make exit reachable
         });
 
-        self.lower_expression(body_handle);
-
-        // back-edge (only if the body's end isn't already filled by e.g. a `return`)
-        if !self.builder.is_filled() {
-            self.builder.emit_jump(body_block_handle, &[]);
+        // back-edge (only if the body doesn't diverge, e.g. by ending in a `return`)
+        if self.lower_expression(body_handle).is_ok() {
+            self.builder
+                .emit_jump(body_block_handle, &[], expression_handle);
         }
 
         self.builder.seal_block(body_block_handle);
 
         let frame = self.loop_frames.pop().unwrap();
 
-        if !frame.exit_is_branched_to {
-            return None;
+        if !frame.exit_is_reachable {
+            return Err(Diverged);
         }
 
         self.builder.add_block(exit_block_handle);
         self.builder.seal_block(exit_block_handle);
 
-        result_parameter_handle
+        Ok(result_parameter_handle)
     }
 
-    fn lower_break(&mut self, value_handle: Option<ExpressionHandle>) -> Option<ValueHandle> {
-        let lowered_value_handle =
-            value_handle.and_then(|value_handle| self.lower_expression(value_handle));
-        if self.builder.is_filled() {
-            return None;
-        }
+    fn lower_break(
+        &mut self,
+        expression_handle: ExpressionHandle,
+        value_handle: Option<ExpressionHandle>,
+    ) -> Lowered {
+        let value_ssa_handle = self.lower_optional_expression(value_handle)?;
 
         let frame = self.loop_frames.last_mut().unwrap();
         let exit_handle = frame.exit_handle;
-        frame.exit_is_branched_to = true;
+        frame.exit_is_reachable = true;
 
         self.builder
-            .emit_jump(exit_handle, lowered_value_handle.as_slice());
+            .emit_jump(exit_handle, value_ssa_handle.as_slice(), expression_handle);
 
-        None
+        Err(Diverged)
     }
 
-    fn lower_continue(&mut self) -> Option<ValueHandle> {
-        if self.builder.is_filled() {
-            return None;
-        }
-
+    fn lower_continue(&mut self, expression_handle: ExpressionHandle) -> Lowered {
         let header_handle = self.loop_frames.last().unwrap().header_handle;
 
-        self.builder.emit_jump(header_handle, &[]);
+        self.builder
+            .emit_jump(header_handle, &[], expression_handle);
 
-        None
-    }
-
-    fn write_local(
-        &mut self,
-        binding_handle: LocalBindingHandle,
-        lowered_value_handle: Option<ValueHandle>,
-    ) {
-        if let Some(lowered_value_handle) = lowered_value_handle
-            && !self.builder.is_filled()
-        {
-            self.builder
-                .write_variable(binding_handle, lowered_value_handle);
-        }
+        Err(Diverged)
     }
 }

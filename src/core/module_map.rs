@@ -3,16 +3,17 @@ use std::fs;
 use std::io;
 use std::path::Path as FilePath;
 
+use crate::core::semantic_analysis::ast_lowering::nodes;
 use crate::core::semantic_analysis::imports_of;
 use crate::core::source_file_key::SourceFileKey;
 
 #[salsa::input(singleton, debug)]
 pub(crate) struct ModuleMap {
     #[returns(ref)]
-    pub(crate) files: BTreeMap<ModulePath, SourceFileKey>,
+    files: BTreeMap<ModulePath, SourceFileKey>,
     /// Modules whose file exists but can't be read, with the reason.
     #[returns(ref)]
-    pub(crate) unreadable: BTreeMap<ModulePath, String>,
+    unreadable: BTreeMap<ModulePath, String>,
 }
 
 /// A module path's segments, e.g. `["a", "b"]` for an import declaration `import a::b;`.
@@ -76,13 +77,8 @@ impl ModuleMap {
 
         while let Some(current_file) = queue.pop_front() {
             for import_path in imports_of(db, current_file).paths() {
-                let segments: Vec<String> = import_path
-                    .segments(db)
-                    .iter()
-                    .map(|segment| segment.text(db).to_string())
-                    .collect();
-                let file_path = project_root.join(format!("{}.bb", segments.join("/")));
-                let module_path = ModulePath::new(segments.into_boxed_slice());
+                let module_path = ModulePath::from_import_path(db, *import_path);
+                let file_path = project_root.join(module_path.file_path());
 
                 if files.contains_key(&module_path) || unreadable.contains_key(&module_path) {
                     continue;
@@ -104,11 +100,29 @@ impl ModuleMap {
 
         Ok(Self::new(db, files, unreadable))
     }
+
+    pub(crate) fn file(self, db: &dyn crate::Db, path: &ModulePath) -> Option<SourceFileKey> {
+        self.files(db).get(path).copied()
+    }
+
+    /// Why the file of the module at `path` can't be read, if it exists but can't be.
+    pub(crate) fn read_error<'db>(
+        self,
+        db: &'db dyn crate::Db,
+        path: &ModulePath,
+    ) -> Option<&'db str> {
+        self.unreadable(db).get(path).map(String::as_str)
+    }
 }
 
 impl ModulePath {
-    pub(crate) fn new(segments: Box<[String]>) -> Self {
-        Self(segments)
+    pub(crate) fn from_import_path<'db>(db: &'db dyn crate::Db, path: nodes::Path<'db>) -> Self {
+        Self(
+            path.segments(db)
+                .iter()
+                .map(|segment| segment.text(db).to_string())
+                .collect(),
+        )
     }
 
     pub(crate) fn from_file_path(relative: &FilePath) -> Self {
@@ -119,5 +133,15 @@ impl ModulePath {
                 .map(|component| component.as_os_str().to_string_lossy().into_owned())
                 .collect(),
         )
+    }
+
+    pub(crate) fn segments(&self) -> &[String] {
+        &self.0
+    }
+
+    /// The path of the module's file, relative to the project root (e.g., `shapes/circle.bb` for
+    /// `shapes::circle`).
+    pub(crate) fn file_path(&self) -> String {
+        format!("{}.bb", self.0.join("/"))
     }
 }

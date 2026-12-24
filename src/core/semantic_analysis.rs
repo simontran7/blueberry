@@ -283,13 +283,7 @@ pub(crate) fn module_of<'db>(
     path: ast_lowering::nodes::Path<'db>,
 ) -> Option<SourceFileKey> {
     let modules = ModuleMap::try_get(db)?;
-    let path = ModulePath::new(
-        path.segments(db)
-            .iter()
-            .map(|segment| segment.text(db).to_string())
-            .collect(),
-    );
-    modules.files(db).get(&path).copied()
+    modules.file(db, &ModulePath::from_import_path(db, path))
 }
 
 // ---- Diagnostics ----
@@ -388,16 +382,11 @@ fn file_diagnostics_of(db: &dyn crate::Db, file: SourceFileKey) -> Vec<Diagnosti
 
             // report imports of modules that don't exist or can't be read
             if module_of(db, hir_path).is_none() {
-                let segments: Vec<String> = hir_path
-                    .segments(db)
-                    .iter()
-                    .map(|segment| segment.text(db).to_string())
-                    .collect();
-                let module_path = ModulePath::new(segments.clone().into_boxed_slice());
-                if let Some(read_error) = ModuleMap::try_get(db)
-                    .and_then(|modules| modules.unreadable(db).get(&module_path))
+                let module_path = ModulePath::from_import_path(db, hir_path);
+                if let Some(read_error) =
+                    ModuleMap::try_get(db).and_then(|modules| modules.read_error(db, &module_path))
                 {
-                    let file_path = format!("{}.bb", segments.join("/"));
+                    let file_path = module_path.file_path();
                     diagnostics.push(Diagnostic::new(
                         DiagnosticCode::E0309,
                         &format!("couldn't read `{file_path}`: {read_error}"),
@@ -405,14 +394,14 @@ fn file_diagnostics_of(db: &dyn crate::Db, file: SourceFileKey) -> Vec<Diagnosti
                         vec![DiagnosticLabel::primary(range, "couldn't read this module")],
                     ));
                 } else {
-                    let label = match segments.split_last() {
+                    let label = match module_path.segments().split_last() {
                         Some((name, [])) => format!("no `{name}` in the root"),
                         Some((name, parent)) => format!("no `{name}` in `{}`", parent.join("::")),
                         None => unreachable!("an import path has at least one segment"),
                     };
                     diagnostics.push(Diagnostic::new(
                         DiagnosticCode::E0301,
-                        &format!("unresolved import `{}`", segments.join("::")),
+                        &format!("unresolved import `{}`", hir_path.display(db)),
                         range,
                         vec![DiagnosticLabel::primary(range, label)],
                     ));

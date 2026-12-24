@@ -25,10 +25,10 @@ use crate::core::common::handle_collections::Handle;
 /// # Examples
 ///
 /// ```rust,ignore
-/// let mut allocator = HandleArrayListAllocator::<ValueHandle>::new();
-/// let mut list = HandleArrayList::<ValueHandle>::from(&mut allocator, &[ValueHandle::new(1), ValueHandle::new(2)]);
-/// list.add_last(&mut allocator, ValueHandle::new(3));
-/// assert_eq!(list.to_slice(&allocator), &[ValueHandle::new(1), ValueHandle::new(2), ValueHandle::new(3)]);
+/// let mut allocator = HandleArrayListAllocator::<SsaValueHandle>::new();
+/// let mut list = HandleArrayList::<SsaValueHandle>::from(&mut allocator, &[SsaValueHandle::new(1), SsaValueHandle::new(2)]);
+/// list.add_last(&mut allocator, SsaValueHandle::new(3));
+/// assert_eq!(list.to_slice(&allocator), &[SsaValueHandle::new(1), SsaValueHandle::new(2), SsaValueHandle::new(3)]);
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, salsa::SalsaValue)]
 pub(crate) struct HandleArrayList<H> {
