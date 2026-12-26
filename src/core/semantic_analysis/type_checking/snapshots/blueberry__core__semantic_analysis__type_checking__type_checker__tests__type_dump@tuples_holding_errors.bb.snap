@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/type_checking/type_checker.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/tuples_holding_errors.bb
 ---
-function calling()
+func calling()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `t`
@@ -33,7 +33,7 @@ function calling()
    │  └─ range: [43, 48)
    └─ range: [15, 50)
 
-function field()
+func field()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `t`
@@ -64,7 +64,7 @@ function field()
    │  └─ range: [93, 105)
    └─ range: [65, 107)
 
-function adding()
+func adding()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `t`

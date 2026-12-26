@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/syntactic_analysis/snapshot_inputs/precedence.bb
 ---
-function main()
+func main()
 └─ Block: `()`
    ├─ Expression;
    │  ├─ Binary: `I32`
@@ -52,7 +52,7 @@ function main()
    │  └─ range: [18, 44)
    └─ range: [12, 46)
 
-function g()
+func g()
 └─ Block: `()`
    ├─ Expression;
    │  ├─ Binary: `Bool`

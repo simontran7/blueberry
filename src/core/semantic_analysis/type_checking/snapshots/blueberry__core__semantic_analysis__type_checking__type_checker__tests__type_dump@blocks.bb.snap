@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/type_checking/type_checker.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/blocks.bb
 ---
-function tail() -> I32
+func tail() -> I32
 └─ Block: `I32`
    ├─ Let
    │  ├─ name: `a`
@@ -26,7 +26,7 @@ function tail() -> I32
    │     └─ range: [44, 49)
    └─ range: [19, 51)
 
-function no_tail()
+func no_tail()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `a`
@@ -46,7 +46,7 @@ function no_tail()
    │     └─ range: [94, 96)
    └─ range: [68, 98)
 
-function statement_without_semicolon() -> Bool
+func statement_without_semicolon() -> Bool
 └─ Block: `Bool`
    ├─ Expression
    │  ├─ If: `()`

@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/type_checking/type_checker.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/unknown_types.bb
 ---
-function after_loop()
+func after_loop()
 └─ Block: `Bottom`
    ├─ Let
    │  ├─ name: `t`
@@ -32,7 +32,7 @@ function after_loop()
    │  └─ range: [45, 57)
    └─ range: [18, 59)
 
-function after_diverging_if()
+func after_diverging_if()
 └─ Block: `Bottom`
    ├─ Let
    │  ├─ name: `t`
@@ -75,7 +75,7 @@ function after_diverging_if()
    │  └─ range: [143, 155)
    └─ range: [87, 157)
 
-function after_diverging_block()
+func after_diverging_block()
 └─ Block: `Bottom`
    ├─ Let
    │  ├─ name: `t`
@@ -104,7 +104,7 @@ function after_diverging_block()
    │  └─ range: [219, 231)
    └─ range: [188, 233)
 
-function diverging_receiver()
+func diverging_receiver()
 └─ Block: `Bottom`
    ├─ Let
    │  ├─ name: `y`

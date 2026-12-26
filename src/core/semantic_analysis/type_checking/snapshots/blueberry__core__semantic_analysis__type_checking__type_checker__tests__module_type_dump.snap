@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/type_checking/type_checker.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/modules/qualified_paths/main.bb
 ---
-function unit_area() -> I32
+func unit_area() -> I32
 └─ Block: `I32`
    ├─ tail
    │  └─ Call: `I32`
@@ -18,7 +18,7 @@ function unit_area() -> I32
    │     └─ range: [89, 104)
    └─ range: [83, 106)
 
-constant DOUBLE_PI: I32
+const DOUBLE_PI: I32
 └─ Binary: `I32`
    ├─ operator: `*`
    ├─ lhs
@@ -31,7 +31,7 @@ constant DOUBLE_PI: I32
    │     └─ range: [144, 145)
    └─ range: [131, 145)
 
-function errors(x: I32)
+func errors(x: I32)
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `a`

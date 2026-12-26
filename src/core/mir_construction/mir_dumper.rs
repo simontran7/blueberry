@@ -30,8 +30,8 @@ impl<'db> MirDumper<'db> {
 
     fn dump_definition(&self, definition: Definition<'db>) -> String {
         let keyword = match definition {
-            Definition::Function(_) => "function",
-            Definition::Constant(_) => "constant",
+            Definition::Function(_) => "func",
+            Definition::Constant(_) => "const",
         };
         let name = definition.name(self.db).text(self.db);
         let Ok(body) = mir_body_of(self.db, definition) else {
@@ -45,35 +45,46 @@ impl<'db> MirDumper<'db> {
             .map(|ty| ty.display(self.db).to_string())
             .collect();
         let return_type = signature.return_type.display(self.db);
-        let mut dump = format!(
-            "{keyword} {name}({}) -> {return_type} {{\n",
-            parameters.join(", ")
-        );
+        let mut dump = match definition {
+            Definition::Function(_) => format!(
+                "{keyword} {name}({}) -> {return_type} {{\n",
+                parameters.join(", ")
+            ),
+            Definition::Constant(_) => format!("{keyword} {name}: {return_type} {{\n"),
+        };
 
-        // Each alias is printed under the value it stands for. `flush_aliases` has already pointed
-        // every alias at its final value, so there are no chains.
+        // Collect alias targets, where its list holds all the aliases that point to it
         let mut aliases: HashMap<SsaValueHandle, Vec<SsaValueHandle>> = HashMap::new();
-        for value_handle in body.value_handles() {
-            if let Some(target_handle) = body.value(value_handle).alias_target() {
-                aliases.entry(target_handle).or_default().push(value_handle);
+        for ssa_value_handle in body.ssa_value_handles() {
+            if let Some(target_handle) = body.value(ssa_value_handle).alias_target() {
+                aliases
+                    .entry(target_handle)
+                    .or_default()
+                    .push(ssa_value_handle);
             }
         }
 
+        // print every block in the function
         for (index, &block_handle) in body.block_handles().iter().enumerate() {
+            // print a blank line, unless it's the first one
             if index > 0 {
                 dump.push('\n');
             }
+
+            // print the block header (i.e., block's name and parameters) and the parameter's aliases (if any)
             dump.push_str(&self.dump_block_header(body, block_handle));
             for &parameter_handle in body.block(block_handle).parameters() {
-                dump.push_str(&dump_aliases(&mut aliases, parameter_handle));
+                dump.push_str(&Self::dump_aliases(&mut aliases, parameter_handle));
             }
+
+            // print the instructions inside the block, and the instruction result's aliases (if any)
             for &instruction_handle in body.block(block_handle).instructions() {
                 dump.push_str(&format!(
                     "    {}\n",
                     self.dump_instruction(body, instruction_handle)
                 ));
                 for &result_handle in body.instruction(instruction_handle).results() {
-                    dump.push_str(&dump_aliases(&mut aliases, result_handle));
+                    dump.push_str(&Self::dump_aliases(&mut aliases, result_handle));
                 }
             }
         }
@@ -84,6 +95,7 @@ impl<'db> MirDumper<'db> {
         );
 
         dump.push_str("}\n");
+
         dump
     }
 
@@ -98,10 +110,10 @@ impl<'db> MirDumper<'db> {
             ));
         }
         if parameters.is_empty() {
-            format!("Block{}:\n", block_handle.index())
+            format!("block{}:\n", block_handle.index())
         } else {
             format!(
-                "Block{}({}):\n",
+                "block{}({}):\n",
                 block_handle.index(),
                 parameters.join(", ")
             )
@@ -114,64 +126,76 @@ impl<'db> MirDumper<'db> {
         instruction_handle: InstructionHandle,
     ) -> String {
         let instruction = body.instruction(instruction_handle);
-        let text = match instruction.kind() {
+
+        let operation = match instruction.kind() {
             InstructionRef::Binary {
                 operator,
                 operand_handles,
-            } => format!("Binary {operator:?} {}", dump_values(&operand_handles)),
+            } => format!(
+                "{} {}",
+                format!("{operator:?}").to_lowercase(),
+                Self::dump_ssa_value_names(&operand_handles)
+            ),
             InstructionRef::Unary {
                 operator,
                 operand_handle,
-            } => format!("Unary {operator:?} v{}", operand_handle.index()),
-            InstructionRef::IntegerLiteral { value } => format!("IntegerLiteral {value}"),
-            InstructionRef::BooleanLiteral { value } => format!("BooleanLiteral {value}"),
+            } => format!(
+                "{} v{}",
+                format!("{operator:?}").to_lowercase(),
+                operand_handle.index()
+            ),
+            InstructionRef::IntegerLiteral { value } => format!("integer {value}"),
+            InstructionRef::BooleanLiteral { value } => format!("boolean {value}"),
             InstructionRef::Tuple { element_handles } => {
-                format!("Tuple({})", dump_values(element_handles))
+                format!("tuple({})", Self::dump_ssa_value_names(element_handles))
             }
             InstructionRef::ExtractField {
                 operand_handle,
                 index,
-            } => format!("ExtractField v{}.{index}", operand_handle.index()),
+            } => format!("extract_field v{}.{}", operand_handle.index(), index),
             InstructionRef::InsertField {
                 operand_handles,
                 index,
             } => format!(
-                "InsertField v{}.{index}, v{}",
+                "insert_field v{}.{index}, v{}",
                 operand_handles[0].index(),
                 operand_handles[1].index()
             ),
             InstructionRef::Constant { constant } => {
                 let name = Definition::Constant(constant).name(self.db).text(self.db);
-                format!("Constant {name}")
+                format!("constant {name}")
             }
             InstructionRef::FunctionAddress { function } => {
                 let name = Definition::Function(function).name(self.db).text(self.db);
-                format!("FunctionAddress {name}")
+                format!("function_address {name}")
             }
             InstructionRef::Call {
                 function,
                 argument_handles,
             } => {
                 let name = Definition::Function(function).name(self.db).text(self.db);
-                format!("Call {name}({})", dump_values(argument_handles))
+                format!(
+                    "call {name}({})",
+                    Self::dump_ssa_value_names(argument_handles)
+                )
             }
-            InstructionRef::CallIndirect {
+            InstructionRef::IndirectCall {
                 callee_and_argument_handles,
             } => {
                 let (callee_handle, argument_handles) =
                     callee_and_argument_handles.split_first().unwrap();
                 format!(
-                    "CallIndirect v{}({})",
+                    "indirect_call v{}({})",
                     callee_handle.index(),
-                    dump_values(argument_handles)
+                    Self::dump_ssa_value_names(argument_handles)
                 )
             }
             InstructionRef::Jump {
                 destination_handle,
                 block_argument_handles,
             } => format!(
-                "Jump {}",
-                dump_block_target(destination_handle, block_argument_handles)
+                "jump {}",
+                Self::dump_destination_block(destination_handle, block_argument_handles)
             ),
             InstructionRef::ConditionalBranch {
                 operand_handle,
@@ -180,64 +204,66 @@ impl<'db> MirDumper<'db> {
                 false_block_handle,
                 false_block_argument_handles,
             } => format!(
-                "ConditionalBranch v{}, {}, {}",
+                "conditional_branch v{}, {}, {}",
                 operand_handle.index(),
-                dump_block_target(true_block_handle, true_block_argument_handles),
-                dump_block_target(false_block_handle, false_block_argument_handles)
+                Self::dump_destination_block(true_block_handle, true_block_argument_handles),
+                Self::dump_destination_block(false_block_handle, false_block_argument_handles)
             ),
             InstructionRef::Return { output_handles } => {
                 if output_handles.is_empty() {
-                    "Return".to_string()
+                    "return".to_string()
                 } else {
-                    format!("Return {}", dump_values(output_handles))
+                    format!("return {}", Self::dump_ssa_value_names(output_handles))
                 }
             }
-            InstructionRef::Unreachable => "Unreachable".to_string(),
+            InstructionRef::Unreachable => "unreachable".to_string(),
         };
 
         let results = instruction.results();
         if results.is_empty() {
-            text
+            operation
         } else {
-            format!("{} = {text}", dump_values(results))
+            format!("{} = {}", Self::dump_ssa_value_names(results), operation)
         }
     }
-}
 
-/// Prints the aliases of `target_handle`, then forgets them so they're printed only once.
-fn dump_aliases(
-    aliases: &mut HashMap<SsaValueHandle, Vec<SsaValueHandle>>,
-    target_handle: SsaValueHandle,
-) -> String {
-    let mut dump = String::new();
-    for alias_handle in aliases.remove(&target_handle).unwrap_or_default() {
-        dump.push_str(&format!(
-            "    v{} -> v{}\n",
-            alias_handle.index(),
-            target_handle.index()
-        ));
+    fn dump_aliases(
+        aliases: &mut HashMap<SsaValueHandle, Vec<SsaValueHandle>>,
+        target_handle: SsaValueHandle,
+    ) -> String {
+        let mut dump = String::new();
+        for alias_handle in aliases.remove(&target_handle).unwrap_or_default() {
+            dump.push_str(&format!(
+                "    v{} -> v{}\n",
+                alias_handle.index(),
+                target_handle.index()
+            ));
+        }
+        dump
     }
-    dump
-}
 
-fn dump_block_target(block_handle: BlockHandle, argument_handles: &[SsaValueHandle]) -> String {
-    if argument_handles.is_empty() {
-        format!("Block{}", block_handle.index())
-    } else {
-        format!(
-            "Block{}({})",
-            block_handle.index(),
-            dump_values(argument_handles)
-        )
+    fn dump_destination_block(
+        block_handle: BlockHandle,
+        argument_handles: &[SsaValueHandle],
+    ) -> String {
+        if argument_handles.is_empty() {
+            format!("block{}", block_handle.index())
+        } else {
+            format!(
+                "block{}({})",
+                block_handle.index(),
+                Self::dump_ssa_value_names(argument_handles)
+            )
+        }
     }
-}
 
-fn dump_values(value_handles: &[SsaValueHandle]) -> String {
-    let values: Vec<String> = value_handles
-        .iter()
-        .map(|value_handle| format!("v{}", value_handle.index()))
-        .collect();
-    values.join(", ")
+    fn dump_ssa_value_names(value_handles: &[SsaValueHandle]) -> String {
+        let values: Vec<String> = value_handles
+            .iter()
+            .map(|value_handle| format!("v{}", value_handle.index()))
+            .collect();
+        values.join(", ")
+    }
 }
 
 #[cfg(test)]

@@ -85,7 +85,7 @@ impl<'db> HirDumper<'db> {
                     ),
                     None => String::new(),
                 };
-                format!("function {name}({}){returns}", parameters.join(", "))
+                format!("func {name}({}){returns}", parameters.join(", "))
             }
             nodes::SignatureKind::Constant(constant) => {
                 let ty = match constant.annotation {
@@ -94,7 +94,7 @@ impl<'db> HirDumper<'db> {
                     }
                     None => String::new(),
                 };
-                format!("constant {name}{ty}")
+                format!("const {name}{ty}")
             }
         };
 

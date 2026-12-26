@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/syntactic_analysis/snapshot_inputs/parameters.bb
 ---
-function add(x: I32, y: I32, z: I32) -> I32
+func add(x: I32, y: I32, z: I32) -> I32
 └─ Block: `I32`
    ├─ tail
    │  └─ Binary: `I32`

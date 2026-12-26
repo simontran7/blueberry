@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/type_checking/type_checker.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/small_integers.bb
 ---
-function fits()
+func fits()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `a`
@@ -70,7 +70,7 @@ function fits()
    │  └─ range: [108, 128)
    └─ range: [12, 130)
 
-function out_of_range()
+func out_of_range()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `a`
@@ -133,7 +133,7 @@ function out_of_range()
    │  └─ range: [325, 345)
    └─ range: [152, 364)
 
-function negating_unsigned()
+func negating_unsigned()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `x`

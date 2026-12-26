@@ -3,55 +3,55 @@ source: src/core/mir_construction/mir_dumper.rs
 expression: "MirDumper::new(&db, file).dump()"
 input_file: src/core/mir_construction/snapshot_inputs/tuples.bb
 ---
-function swap((I32, Bool)) -> (Bool, I32) {
-Block0(v0: (I32, Bool)):
-    v1 = ExtractField v0.1
-    v2 = ExtractField v0.0
-    v3 = Tuple(v1, v2)
-    Return v3
+func swap((I32, Bool)) -> (Bool, I32) {
+block0(v0: (I32, Bool)):
+    v1 = extract_field v0.1
+    v2 = extract_field v0.0
+    v3 = tuple(v1, v2)
+    return v3
 }
 
-function nested() -> I64 {
-Block0:
-    v0 = IntegerLiteral 1
-    v1 = IntegerLiteral 2
-    v2 = IntegerLiteral 3
-    v3 = Tuple(v1, v2)
-    v4 = Tuple(v0, v3)
-    v5 = IntegerLiteral 4
-    v6 = ExtractField v4.1
-    v7 = InsertField v6.0, v5
-    v8 = InsertField v4.1, v7
-    v9 = ExtractField v8.0
-    v10 = ExtractField v8.1
-    v11 = ExtractField v10.0
-    v12 = Binary Add v9, v11
-    Return v12
+func nested() -> I64 {
+block0:
+    v0 = integer 1
+    v1 = integer 2
+    v2 = integer 3
+    v3 = tuple(v1, v2)
+    v4 = tuple(v0, v3)
+    v5 = integer 4
+    v6 = extract_field v4.1
+    v7 = insert_field v6.0, v5
+    v8 = insert_field v4.1, v7
+    v9 = extract_field v8.0
+    v10 = extract_field v8.1
+    v11 = extract_field v10.0
+    v12 = add v9, v11
+    return v12
 }
 
-function with_units(((), I32, ())) -> I32 {
-Block0(v0: ((), I32, ())):
-    v1 = ExtractField v0.1
-    Return v1
+func with_units(((), I32, ())) -> I32 {
+block0(v0: ((), I32, ())):
+    v1 = extract_field v0.1
+    return v1
 }
 
-function in_branches(Bool) -> (I32, Bool) {
-Block0(v0: Bool):
-    v1 = IntegerLiteral 0
-    v2 = BooleanLiteral false
-    v3 = Tuple(v1, v2)
-    ConditionalBranch v0, Block1, Block2
+func in_branches(Bool) -> (I32, Bool) {
+block0(v0: Bool):
+    v1 = integer 0
+    v2 = boolean false
+    v3 = tuple(v1, v2)
+    conditional_branch v0, block1, block2
 
-Block1:
-    v4 = IntegerLiteral 1
-    v5 = InsertField v3.0, v4
-    Jump Block3(v5)
+block1:
+    v4 = integer 1
+    v5 = insert_field v3.0, v4
+    jump block3(v5)
 
-Block2:
-    v6 = BooleanLiteral true
-    v7 = InsertField v3.1, v6
-    Jump Block3(v7)
+block2:
+    v6 = boolean true
+    v7 = insert_field v3.1, v6
+    jump block3(v7)
 
-Block3(v8: (I32, Bool)):
-    Return v8
+block3(v8: (I32, Bool)):
+    return v8
 }

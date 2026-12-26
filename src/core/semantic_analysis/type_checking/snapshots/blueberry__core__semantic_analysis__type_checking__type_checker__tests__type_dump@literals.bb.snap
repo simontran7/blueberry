@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/type_checking/type_checker.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/literals.bb
 ---
-function fits()
+func fits()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `max_i32`
@@ -70,7 +70,7 @@ function fits()
    │  └─ range: [169, 209)
    └─ range: [12, 211)
 
-function too_big()
+func too_big()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `a`
@@ -131,7 +131,7 @@ function too_big()
    │  └─ range: [353, 387)
    └─ range: [228, 389)
 
-function too_large()
+func too_large()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `a`

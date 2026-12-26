@@ -3,11 +3,11 @@ source: src/core/semantic_analysis/type_checking/type_checker.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/duplicates.bb
 ---
-function a()
+func a()
 └─ Block: `()`
    └─ range: [9, 11)
 
-function a() -> I32
+func a() -> I32
 └─ Block: `I32`
    ├─ tail
    │  └─ Integer: `I32`
@@ -15,56 +15,56 @@ function a() -> I32
    │     └─ range: [30, 31)
    └─ range: [28, 33)
 
-constant K: I32
+const K: I32
 └─ Integer: `I32`
    ├─ value: `1`
    └─ range: [50, 51)
 
-constant K: Bool
+const K: Bool
 └─ Boolean: `Bool`
    ├─ value: `true`
    └─ range: [69, 73)
 
-function p(x: I32, x: Bool)
+func p(x: I32, x: Bool)
 └─ Block: `()`
    └─ range: [100, 102)
 
-function outer()
+func outer()
 └─ Block: `()`
    ├─ Definition
    │  └─ range: [123, 138)
    ├─ Definition
    │  └─ range: [143, 158)
    ├─ definitions
-   │  ├─ function inner()
+   │  ├─ func inner()
    │  │  └─ Block: `()`
    │  │     └─ range: [136, 138)
-   │  └─ function inner()
+   │  └─ func inner()
    │     └─ Block: `()`
    │        └─ range: [156, 158)
    └─ range: [117, 160)
 
-function b()
+func b()
 └─ Block: `()`
    ├─ Definition
    │  └─ range: [216, 232)
    ├─ definitions
-   │  └─ function shared()
+   │  └─ func shared()
    │     └─ Block: `()`
    │        └─ range: [230, 232)
    └─ range: [214, 234)
 
-function c()
+func c()
 └─ Block: `()`
    ├─ Definition
    │  └─ range: [246, 262)
    ├─ definitions
-   │  └─ function shared()
+   │  └─ func shared()
    │     └─ Block: `()`
    │        └─ range: [260, 262)
    └─ range: [244, 264)
 
-function d()
+func d()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `y`
@@ -86,11 +86,11 @@ function d()
    │  └─ range: [317, 330)
    └─ range: [304, 332)
 
-function both()
+func both()
 └─ Block: `()`
    └─ range: [393, 395)
 
-constant both: I32
+const both: I32
 └─ Integer: `I32`
    ├─ value: `1`
    └─ range: [414, 415)

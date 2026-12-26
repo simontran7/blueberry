@@ -3,12 +3,12 @@ source: src/core/mir_construction/mir_dumper.rs
 expression: "MirDumper::new(&db, file).dump()"
 input_file: src/core/mir_construction/snapshot_inputs/errors.bb
 ---
-function broken has errors
+func broken has errors
 
-function fine() -> I32 {
-Block0:
-    v0 = IntegerLiteral 1
-    Return v0
+func fine() -> I32 {
+block0:
+    v0 = integer 1
+    return v0
 }
 
-function missing_initializer has errors
+func missing_initializer has errors

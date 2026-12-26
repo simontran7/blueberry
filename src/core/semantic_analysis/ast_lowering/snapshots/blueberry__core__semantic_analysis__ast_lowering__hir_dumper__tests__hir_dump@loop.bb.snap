@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/syntactic_analysis/snapshot_inputs/loop.bb
 ---
-function main()
+func main()
 └─ Block: `Bottom`
    ├─ Expression
    │  ├─ Loop: `Bottom`
@@ -24,7 +24,7 @@ function main()
    │  └─ range: [30, 33)
    └─ range: [12, 35)
 
-function g()
+func g()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `x`

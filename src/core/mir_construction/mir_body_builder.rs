@@ -57,7 +57,7 @@ pub(crate) trait SsaConstruction<'db> {
 
     fn finalize_block_parameter(
         &mut self,
-        block_parameter: SsaValueHandle,
+        block_parameter_handle: SsaValueHandle,
         block_handle: BlockHandle,
         block_args: &[(InstructionHandle, SsaValueHandle)],
     ) -> SsaValueHandle;
@@ -122,10 +122,10 @@ impl<'db> SsaConstruction<'db> for MirBodyBuilder<'db> {
         );
 
         if let Some(placeholders) = self.incomplete_placeholders.remove(&block_handle) {
-            for (variable_handle, block_parameter) in placeholders {
-                let ty = self.body.value(block_parameter).ty();
+            for (variable_handle, block_parameter_handle) in placeholders {
+                let ty = self.body.value(block_parameter_handle).ty();
                 let block_args = self.collect_block_arguments(variable_handle, ty, block_handle);
-                self.finalize_block_parameter(block_parameter, block_handle, &block_args);
+                self.finalize_block_parameter(block_parameter_handle, block_handle, &block_args);
             }
         }
 
@@ -152,12 +152,12 @@ impl<'db> SsaConstruction<'db> for MirBodyBuilder<'db> {
     ) -> SsaValueHandle {
         let value_handle = if !self.ssa_blocks[block_handle].sealed {
             // case 1: incomplete CFG
-            let block_parameter = self.body.block_mut(block_handle).append_parameter(ty);
+            let block_parameter_handle = self.body.block_mut(block_handle).append_parameter(ty);
             self.incomplete_placeholders
                 .entry(block_handle)
                 .or_default()
-                .push((variable_handle, block_parameter));
-            block_parameter
+                .push((variable_handle, block_parameter_handle));
+            block_parameter_handle
         } else if self.ssa_blocks[block_handle].predecessors.len() == 1 {
             // case 2: common case of one predecessor (no block parameter needed)
             let instruction_handle = self.ssa_blocks[block_handle].predecessors[0];
@@ -165,11 +165,11 @@ impl<'db> SsaConstruction<'db> for MirBodyBuilder<'db> {
             self.read_variable_in_block(variable_handle, ty, predecessor_handle)
         } else {
             // case 3: general case with predecessors
-            let block_parameter = self.body.block_mut(block_handle).append_parameter(ty);
+            let block_parameter_handle = self.body.block_mut(block_handle).append_parameter(ty);
             self.current_values
-                .insert((variable_handle, block_handle), block_parameter);
+                .insert((variable_handle, block_handle), block_parameter_handle);
             let block_args = self.collect_block_arguments(variable_handle, ty, block_handle);
-            self.finalize_block_parameter(block_parameter, block_handle, &block_args)
+            self.finalize_block_parameter(block_parameter_handle, block_handle, &block_args)
         };
         self.current_values
             .insert((variable_handle, block_handle), value_handle);
@@ -196,48 +196,48 @@ impl<'db> SsaConstruction<'db> for MirBodyBuilder<'db> {
 
     fn finalize_block_parameter(
         &mut self,
-        block_parameter: SsaValueHandle,
+        block_parameter_handle: SsaValueHandle,
         block_handle: BlockHandle,
         block_args: &[(InstructionHandle, SsaValueHandle)],
     ) -> SsaValueHandle {
-        let mut common_value: Option<SsaValueHandle> = None;
+        let mut common_value_handle: Option<SsaValueHandle> = None;
 
         for &(_, block_arg) in block_args {
             let resolved_block_arg = self.body.value(block_arg).resolved_handle();
 
             // self-reference via the cycle-breaking placeholder
-            if resolved_block_arg == block_parameter {
+            if resolved_block_arg == block_parameter_handle {
                 continue;
             }
 
-            if common_value.is_none() {
-                common_value = Some(resolved_block_arg); // set to the first real value seen so far
+            if common_value_handle.is_none() {
+                common_value_handle = Some(resolved_block_arg); // set to the first real value seen so far
                 continue;
             }
 
             // not trivial: commit every argument and keep the block parameter
-            if common_value != Some(resolved_block_arg) {
+            if common_value_handle != Some(resolved_block_arg) {
                 for &(instruction_handle, value) in block_args {
                     self.body
                         .instruction_mut(instruction_handle)
                         .append_block_argument(block_handle, value);
                 }
-                return block_parameter;
+                return block_parameter_handle;
             }
         }
 
         // trivial: converges to a common value, which always exists because every local is
         // defined before it's read
-        let replacement_value = common_value.unwrap();
+        let replacement_value = common_value_handle.unwrap();
 
         // remove the block parameter
         self.body
             .block_mut(block_handle)
-            .remove_parameter(block_parameter);
+            .remove_parameter(block_parameter_handle);
 
         // alias to replacement_value; stale references are fixed up later by `flush_aliases`, not now
         self.body
-            .value_mut(block_parameter)
+            .value_mut(block_parameter_handle)
             .mark_as_alias_of(replacement_value);
 
         replacement_value
@@ -448,13 +448,13 @@ impl<'db> MirBodyBuilder<'db> {
         self.body.instruction(instruction_handle).first_result()
     }
 
-    pub(crate) fn emit_call_indirect(
+    pub(crate) fn emit_indirect_call(
         &mut self,
         callee_and_argument_handles: &[SsaValueHandle],
         result_type: Option<Ty<'db>>,
         source_handle: ExpressionHandle,
     ) -> Option<SsaValueHandle> {
-        let instruction = Instruction::CallIndirect {
+        let instruction = Instruction::IndirectCall {
             callee_and_argument_handles: self.body.allocate_value_list(callee_and_argument_handles),
         };
         let instruction_handle =

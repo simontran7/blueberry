@@ -3,11 +3,11 @@ source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/syntactic_analysis/snapshot_inputs/missing_expression.bb
 ---
-constant C: i32
+const C: i32
 └─ Error: `{error}`
    └─ range: [0, 16)
 
-function f()
+func f()
 └─ Block: `Bottom`
    ├─ Expression;
    │  ├─ Binary: `{error}`

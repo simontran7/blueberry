@@ -3,67 +3,67 @@ source: src/core/mir_construction/mir_dumper.rs
 expression: "MirDumper::new(&db, file).dump()"
 input_file: src/core/mir_construction/snapshot_inputs/loops.bb
 ---
-function count(I32) -> I32 {
-Block0(v0: I32):
+func count(I32) -> I32 {
+block0(v0: I32):
     v4 -> v0
-    v1 = IntegerLiteral 0
-    v2 = IntegerLiteral 0
-    Jump Block1(v1, v2)
+    v1 = integer 0
+    v2 = integer 0
+    jump block1(v1, v2)
 
-Block1(v3: I32, v10: I32):
-    v5 = Binary Lt v3, v0
-    ConditionalBranch v5, Block3, Block4
+block1(v3: I32, v10: I32):
+    v5 = lt v3, v0
+    conditional_branch v5, block3, block4
 
-Block3:
-    v6 = IntegerLiteral 1
-    v7 = Binary Add v3, v6
-    v8 = IntegerLiteral 3
-    v9 = Binary Eq v7, v8
-    ConditionalBranch v9, Block6, Block7
+block3:
+    v6 = integer 1
+    v7 = add v3, v6
+    v8 = integer 3
+    v9 = eq v7, v8
+    conditional_branch v9, block6, block7
 
-Block6:
-    Jump Block1(v7, v10)
+block6:
+    jump block1(v7, v10)
 
-Block7:
-    v11 = Binary Add v10, v7
-    Jump Block5
+block7:
+    v11 = add v10, v7
+    jump block5
 
-Block4:
-    Jump Block2
+block4:
+    jump block2
 
-Block5:
-    Jump Block1(v7, v11)
+block5:
+    jump block1(v7, v11)
 
-Block2:
-    Return v10
+block2:
+    return v10
 }
 
-function break_value() -> I32 {
-Block0:
-    v0 = IntegerLiteral 0
-    Jump Block1(v0)
+func break_value() -> I32 {
+block0:
+    v0 = integer 0
+    jump block1(v0)
 
-Block1(v2: I32):
-    v3 = IntegerLiteral 1
-    v4 = Binary Add v2, v3
-    v5 = IntegerLiteral 10
-    v6 = Binary Gt v4, v5
-    ConditionalBranch v6, Block3, Block4
+block1(v2: I32):
+    v3 = integer 1
+    v4 = add v2, v3
+    v5 = integer 10
+    v6 = gt v4, v5
+    conditional_branch v6, block3, block4
 
-Block3:
-    Jump Block2(v4)
+block3:
+    jump block2(v4)
 
-Block4:
-    Jump Block1(v4)
+block4:
+    jump block1(v4)
 
-Block2(v1: I32):
-    Return v1
+block2(v1: I32):
+    return v1
 }
 
-function forever() -> I32 {
-Block0:
-    Jump Block1
+func forever() -> I32 {
+block0:
+    jump block1
 
-Block1:
-    Jump Block1
+block1:
+    jump block1
 }

@@ -3,17 +3,17 @@ source: src/core/semantic_analysis/type_checking/type_checker.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/errors.bb
 ---
-constant WRONG: Bool
+const WRONG: Bool
 └─ Integer: `I32`
    ├─ value: `5`
    └─ range: [20, 21)
 
-constant UNKNOWN: Foo
+const UNKNOWN: Foo
 └─ Integer: `{error}`
    ├─ value: `5`
    └─ range: [44, 45)
 
-function mismatches(x: I32) -> Bool
+func mismatches(x: I32) -> Bool
 └─ Block: `{error}`
    ├─ Let
    │  ├─ name: `a`
@@ -71,7 +71,7 @@ function mismatches(x: I32) -> Bool
    │     └─ range: [160, 161)
    └─ range: [80, 163)
 
-function names()
+func names()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `a`
@@ -107,7 +107,7 @@ function names()
    │  └─ range: [225, 245)
    └─ range: [178, 247)
 
-function calls(x: I32)
+func calls(x: I32)
 └─ Block: `()`
    ├─ Expression;
    │  ├─ Call: `{error}`
@@ -159,7 +159,7 @@ function calls(x: I32)
    │  └─ range: [318, 326)
    └─ range: [268, 328)
 
-function operators(c: Bool)
+func operators(c: Bool)
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `a`
@@ -223,7 +223,7 @@ function operators(c: Bool)
    │  └─ range: [414, 430)
    └─ range: [354, 432)
 
-function control_flow() -> I32
+func control_flow() -> I32
 └─ Block: `Bottom`
    ├─ Expression;
    │  ├─ Break: `Bottom`
@@ -270,14 +270,14 @@ function control_flow() -> I32
    │  └─ range: [532, 544)
    └─ range: [461, 546)
 
-constant RETURNS: I32
+const RETURNS: I32
 └─ Return: `Bottom`
    ├─ Integer: `I32`
    │  ├─ value: `1`
    │  └─ range: [576, 577)
    └─ range: [569, 577)
 
-function assignments()
+func assignments()
 └─ Block: `()`
    ├─ Expression;
    │  ├─ Assignment: `()`
@@ -305,7 +305,7 @@ function assignments()
    │  └─ range: [626, 632)
    └─ range: [599, 634)
 
-function no_tail() -> I32
+func no_tail() -> I32
 └─ Block: `{error}`
    ├─ Let
    │  ├─ name: `x`
@@ -318,7 +318,7 @@ function no_tail() -> I32
    │  └─ range: [664, 674)
    └─ range: [658, 676)
 
-function if_without_else(c: Bool)
+func if_without_else(c: Bool)
 └─ Block: `()`
    ├─ tail
    │  └─ If: `()`
@@ -336,7 +336,7 @@ function if_without_else(c: Bool)
    │     └─ range: [714, 724)
    └─ range: [708, 726)
 
-function unknown_return() -> Missing
+func unknown_return() -> Missing
 └─ Block: `{error}`
    ├─ tail
    │  └─ Integer: `{error}`
@@ -344,7 +344,7 @@ function unknown_return() -> Missing
    │     └─ range: [767, 768)
    └─ range: [761, 770)
 
-function poisoned()
+func poisoned()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `a`
@@ -388,7 +388,7 @@ function poisoned()
    │  └─ range: [842, 863)
    └─ range: [788, 865)
 
-function negations(u: U64)
+func negations(u: U64)
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `a`
@@ -457,7 +457,7 @@ function negations(u: U64)
    │  └─ range: [969, 980)
    └─ range: [890, 982)
 
-function rustc_style(c: Bool) -> I32
+func rustc_style(c: Bool) -> I32
 └─ Block: `Bottom`
    ├─ Let
    │  ├─ name: `a`
@@ -506,7 +506,7 @@ function rustc_style(c: Bool) -> I32
    │  └─ range: [1088, 1095)
    └─ range: [1017, 1097)
 
-function wrong_tail() -> I32
+func wrong_tail() -> I32
 └─ Block: `{error}`
    ├─ tail
    │  └─ Boolean: `Bool`
@@ -514,7 +514,7 @@ function wrong_tail() -> I32
    │     └─ range: [1130, 1134)
    └─ range: [1124, 1136)
 
-function wrong_return(c: Bool) -> I32
+func wrong_return(c: Bool) -> I32
 └─ Block: `I32`
    ├─ Expression
    │  ├─ If: `()`
@@ -540,7 +540,7 @@ function wrong_return(c: Bool) -> I32
    │     └─ range: [1217, 1218)
    └─ range: [1172, 1220)
 
-function negated_later()
+func negated_later()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `y`
@@ -568,7 +568,7 @@ function negated_later()
    │  └─ range: [1265, 1280)
    └─ range: [1243, 1282)
 
-function operator_cannot_be_applied()
+func operator_cannot_be_applied()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `a`
@@ -611,7 +611,7 @@ function operator_cannot_be_applied()
    │  └─ range: [1348, 1365)
    └─ range: [1318, 1367)
 
-function too_big_for_an_unknown_type()
+func too_big_for_an_unknown_type()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `big`

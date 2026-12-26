@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/type_checking/type_checker.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/if.bb
 ---
-function f(c: Bool) -> U32
+func f(c: Bool) -> U32
 └─ Block: `U32`
    ├─ Let
    │  ├─ name: `a`

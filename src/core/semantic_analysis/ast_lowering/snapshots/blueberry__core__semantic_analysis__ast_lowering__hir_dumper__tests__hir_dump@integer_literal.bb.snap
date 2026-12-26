@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/syntactic_analysis/snapshot_inputs/integer_literal.bb
 ---
-function f()
+func f()
 └─ Block: `()`
    ├─ Expression;
    │  ├─ Integer: `I32`

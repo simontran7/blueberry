@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/syntactic_analysis/snapshot_inputs/error_recovery.bb
 ---
-function f()
+func f()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `x`
@@ -16,7 +16,7 @@ function f()
    │  └─ range: [22, 32)
    └─ range: [9, 34)
 
-function fib(n: i32) -> i32
+func fib(n: i32) -> i32
 └─ Block: `{error}`
    ├─ Let
    │  ├─ name: `x`

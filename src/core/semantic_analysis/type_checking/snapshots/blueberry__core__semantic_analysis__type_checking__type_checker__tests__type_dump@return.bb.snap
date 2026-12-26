@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/type_checking/type_checker.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/return.bb
 ---
-function early(c: Bool) -> I32
+func early(c: Bool) -> I32
 └─ Block: `I32`
    ├─ Expression
    │  ├─ If: `()`
@@ -29,7 +29,7 @@ function early(c: Bool) -> I32
    │     └─ range: [68, 69)
    └─ range: [27, 71)
 
-function only_return() -> I32
+func only_return() -> I32
 └─ Block: `Bottom`
    ├─ Expression;
    │  ├─ Return: `Bottom`
@@ -40,7 +40,7 @@ function only_return() -> I32
    │  └─ range: [105, 114)
    └─ range: [99, 116)
 
-function diverging_tail() -> Bool
+func diverging_tail() -> Bool
 └─ Block: `Bool`
    ├─ Let
    │  ├─ name: `x`
@@ -59,7 +59,7 @@ function diverging_tail() -> Bool
    │     └─ range: [169, 180)
    └─ range: [148, 182)
 
-function unit_return()
+func unit_return()
 └─ Block: `Bottom`
    ├─ Expression;
    │  ├─ Return: `Bottom`
@@ -67,7 +67,7 @@ function unit_return()
    │  └─ range: [209, 216)
    └─ range: [203, 218)
 
-function diverging_branches(c: Bool) -> I32
+func diverging_branches(c: Bool) -> I32
 └─ Block: `I32`
    ├─ Let
    │  ├─ name: `never`

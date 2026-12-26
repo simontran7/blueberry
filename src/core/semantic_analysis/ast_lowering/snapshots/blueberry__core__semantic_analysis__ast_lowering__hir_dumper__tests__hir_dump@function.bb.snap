@@ -3,11 +3,11 @@ source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/syntactic_analysis/snapshot_inputs/function.bb
 ---
-function f()
+func f()
 └─ Block: `()`
    └─ range: [9, 11)
 
-function g() -> I32
+func g() -> I32
 └─ Block: `I32`
    ├─ tail
    │  └─ Integer: `I32`
@@ -15,18 +15,18 @@ function g() -> I32
    │     └─ range: [30, 31)
    └─ range: [28, 33)
 
-function no_params()
+func no_params()
 └─ Block: `()`
    └─ range: [50, 52)
 
-function no_body()
+func no_body()
 └─ Error: `{error}`
    └─ range: [53, 67)
 
-function neither()
+func neither()
 └─ Error: `{error}`
    └─ range: [68, 80)
 
-function last()
+func last()
 └─ Block: `()`
    └─ range: [93, 95)

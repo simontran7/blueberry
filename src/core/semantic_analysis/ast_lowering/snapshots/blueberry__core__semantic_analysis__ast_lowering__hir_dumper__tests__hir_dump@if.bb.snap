@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/syntactic_analysis/snapshot_inputs/if.bb
 ---
-function f()
+func f()
 └─ Block: `Bottom`
    ├─ Expression
    │  ├─ If: `()`
@@ -108,7 +108,7 @@ function f()
    │  └─ range: [127, 166)
    └─ range: [9, 168)
 
-function g()
+func g()
 └─ Block: `()`
    ├─ Expression
    │  ├─ If: `()`

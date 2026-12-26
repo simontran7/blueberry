@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/type_checking/type_checker.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/calls.bb
 ---
-function add(a: I64, b: I64) -> I64
+func add(a: I64, b: I64) -> I64
 └─ Block: `I64`
    ├─ tail
    │  └─ Binary: `I64`
@@ -19,11 +19,11 @@ function add(a: I64, b: I64) -> I64
    │     └─ range: [38, 43)
    └─ range: [32, 45)
 
-function nothing()
+func nothing()
 └─ Block: `()`
    └─ range: [62, 64)
 
-function main()
+func main()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `sum`
@@ -88,7 +88,7 @@ function main()
    │  └─ range: [159, 188)
    └─ range: [78, 190)
 
-function diverging_callee() -> I32
+func diverging_callee() -> I32
 └─ Block: `I32`
    ├─ tail
    │  └─ Call: `Bottom`
@@ -105,7 +105,7 @@ function diverging_callee() -> I32
    │     └─ range: [229, 242)
    └─ range: [223, 244)
 
-function unknown_callee()
+func unknown_callee()
 └─ Block: `Bottom`
    ├─ Let
    │  ├─ name: `f`
@@ -133,7 +133,7 @@ function unknown_callee()
    │  └─ range: [295, 300)
    └─ range: [268, 302)
 
-function not_a_function()
+func not_a_function()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `x`

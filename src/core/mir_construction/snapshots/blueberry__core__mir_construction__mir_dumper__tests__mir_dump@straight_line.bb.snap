@@ -3,22 +3,22 @@ source: src/core/mir_construction/mir_dumper.rs
 expression: "MirDumper::new(&db, file).dump()"
 input_file: src/core/mir_construction/snapshot_inputs/straight_line.bb
 ---
-function add(I64, I64) -> I64 {
-Block0(v0: I64, v1: I64):
-    v2 = Binary Add v0, v1
-    v3 = Unary Negation v2
-    v4 = IntegerLiteral 2
-    v5 = Binary Mul v3, v4
-    Return v5
+func add(I64, I64) -> I64 {
+block0(v0: I64, v1: I64):
+    v2 = add v0, v1
+    v3 = negation v2
+    v4 = integer 2
+    v5 = mul v3, v4
+    return v5
 }
 
-function nothing() -> () {
-Block0:
-    Return
+func nothing() -> () {
+block0:
+    return
 }
 
-function unit_parameter(I32) -> I32 {
-Block0(v0: I32):
-    v1 = BooleanLiteral true
-    Return v0
+func unit_parameter(I32) -> I32 {
+block0(v0: I32):
+    v1 = boolean true
+    return v0
 }

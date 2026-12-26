@@ -3,7 +3,7 @@ source: src/core/semantic_analysis/type_checking/type_checker.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/tuples.bb
 ---
-function swap(pair: (I32, Bool)) -> (Bool, I32)
+func swap(pair: (I32, Bool)) -> (Bool, I32)
 └─ Block: `(Bool, I32)`
    ├─ tail
    │  └─ Tuple: `(Bool, I32)`
@@ -24,7 +24,7 @@ function swap(pair: (I32, Bool)) -> (Bool, I32)
    │     └─ range: [50, 66)
    └─ range: [44, 68)
 
-function construction()
+func construction()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `empty`
@@ -112,7 +112,7 @@ function construction()
    │  └─ range: [253, 278)
    └─ range: [90, 280)
 
-function assignment()
+func assignment()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `point`
@@ -193,7 +193,7 @@ function assignment()
    │  └─ range: [375, 392)
    └─ range: [300, 394)
 
-function diverging() -> (I32, I32)
+func diverging() -> (I32, I32)
 └─ Block: `(I32, I32)`
    ├─ tail
    │  └─ Tuple: `(I32, I32)`
@@ -213,7 +213,7 @@ function diverging() -> (I32, I32)
    │     └─ range: [433, 451)
    └─ range: [427, 453)
 
-function errors(pair: (I32, Bool), n: I32)
+func errors(pair: (I32, Bool), n: I32)
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `a`
@@ -385,7 +385,7 @@ function errors(pair: (I32, Bool), n: I32)
    │  └─ range: [763, 780)
    └─ range: [494, 782)
 
-function wrong_lengths()
+func wrong_lengths()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `a`

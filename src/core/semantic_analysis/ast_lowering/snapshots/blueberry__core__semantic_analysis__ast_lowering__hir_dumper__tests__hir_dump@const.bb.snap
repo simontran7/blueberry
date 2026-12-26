@@ -3,17 +3,17 @@ source: src/core/semantic_analysis/ast_lowering/hir_dumper.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/syntactic_analysis/snapshot_inputs/const.bb
 ---
-constant THRESHOLD: I32
+const THRESHOLD: I32
 └─ Integer: `I32`
    ├─ value: `10`
    └─ range: [23, 25)
 
-constant ENABLED: Bool
+const ENABLED: Bool
 └─ Boolean: `Bool`
    ├─ value: `true`
    └─ range: [49, 53)
 
-function f()
+func f()
 └─ Block: `()`
    ├─ Let
    │  ├─ name: `x`

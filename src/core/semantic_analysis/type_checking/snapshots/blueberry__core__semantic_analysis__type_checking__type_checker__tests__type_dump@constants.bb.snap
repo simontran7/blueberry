@@ -3,26 +3,26 @@ source: src/core/semantic_analysis/type_checking/type_checker.rs
 expression: "HirDumper::new(&db, file).dump()"
 input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/constants.bb
 ---
-constant SMALL: U32
+const SMALL: U32
 └─ Integer: `U32`
    ├─ value: `5`
    └─ range: [19, 20)
 
-constant BIG: I64
+const BIG: I64
 └─ Integer: `I64`
    ├─ value: `5`
    └─ range: [39, 40)
 
-constant READY: Bool
+const READY: Bool
 └─ Boolean: `Bool`
    ├─ value: `true`
    └─ range: [62, 66)
 
-constant ALIAS: U32
+const ALIAS: U32
 └─ Path: `U32`
    ├─ name: `SMALL`
    └─ range: [87, 92)
 
-constant NOTHING: ()
+const NOTHING: ()
 └─ Tuple: `()`
    └─ range: [114, 116)

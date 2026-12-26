@@ -24,7 +24,7 @@ pub(crate) struct MirBody<'db> {
 #[derive(Debug, PartialEq, Eq, salsa::SalsaValue)]
 pub(crate) struct SsaValue<'db> {
     ty: Ty<'db>,
-    alias_handle: Option<SsaValueHandle>,
+    alias_target_handle: Option<SsaValueHandle>,
     origin: ValueOrigin,
 }
 
@@ -86,8 +86,10 @@ pub(crate) enum InstructionKind<'db, T> {
         function: FunctionKey<'db>,
         argument_handles: T,
     },
-    CallIndirect {
-        callee_and_argument_handles: T,
+    /// A call whose function isn't known at compile time (e.g. `f(1)`, where `f` is a parameter), so the callee is an SSA
+    /// value holding the function's address.
+    IndirectCall {
+        callee_and_argument_handles: T, // the callee comes first, then the arguments
     },
 
     // Terminators
@@ -173,7 +175,7 @@ impl<'db> MirBody<'db> {
         &self.block_order
     }
 
-    pub(crate) fn value_handles(&self) -> impl Iterator<Item = SsaValueHandle> + '_ {
+    pub(crate) fn ssa_value_handles(&self) -> impl Iterator<Item = SsaValueHandle> + '_ {
         self.values.keys()
     }
 
@@ -251,8 +253,8 @@ impl<'db> MirBody<'db> {
         // step 1: compresses every alias chain so each aliased value points directly at its final target
         let value_handles: Vec<SsaValueHandle> = self.values.keys().collect();
         for value_handle in value_handles {
-            if let Some(target_handle) = self.values[value_handle].alias_handle {
-                self.values[value_handle].alias_handle =
+            if let Some(target_handle) = self.values[value_handle].alias_target_handle {
+                self.values[value_handle].alias_target_handle =
                     Some(self.value(target_handle).resolved_handle());
             }
         }
@@ -260,7 +262,7 @@ impl<'db> MirBody<'db> {
         // step 2: propagates that resolution out into every instruction's actual operand references.
         for instruction in self.instructions.values_mut() {
             instruction.rewrite_operands(&mut self.suballocator, |value_handle| {
-                match self.values[value_handle].alias_handle {
+                match self.values[value_handle].alias_target_handle {
                     Some(original) => original,
                     None => value_handle,
                 }
@@ -278,7 +280,7 @@ impl<'db> MirBody<'db> {
         for (i, &ty) in result_types.iter().enumerate() {
             let result_ssa_handle = self.values.add(SsaValue {
                 ty,
-                alias_handle: None,
+                alias_target_handle: None,
                 origin: ValueOrigin::InstructionResult(
                     instruction_handle,
                     u16::try_from(i).unwrap(),
@@ -333,7 +335,7 @@ impl<'db> Instruction<'db> {
                     *v = f(*v);
                 }
             }
-            Instruction::CallIndirect {
+            Instruction::IndirectCall {
                 callee_and_argument_handles,
             } => {
                 for v in callee_and_argument_handles.to_mut_slice(suballocator) {
@@ -412,7 +414,7 @@ impl<'a, 'db> BlockViewMut<'a, 'db> {
         );
         self.body.values.add(SsaValue {
             ty,
-            alias_handle: None,
+            alias_target_handle: None,
             origin: ValueOrigin::Parameter(self.block_handle, u16::try_from(count - 1).unwrap()),
         })
     }
@@ -546,9 +548,9 @@ impl<'a, 'db> InstructionView<'a, 'db> {
                 function: *function,
                 argument_handles: argument_handles.to_slice(suballocator),
             },
-            Instruction::CallIndirect {
+            Instruction::IndirectCall {
                 callee_and_argument_handles,
-            } => InstructionRef::CallIndirect {
+            } => InstructionRef::IndirectCall {
                 callee_and_argument_handles: callee_and_argument_handles.to_slice(suballocator),
             },
             Instruction::Jump {
@@ -583,7 +585,7 @@ impl<'a, 'db> InstructionViewMut<'a, 'db> {
     pub(crate) fn append_block_argument(
         &mut self,
         destination_handle: BlockHandle,
-        value: SsaValueHandle,
+        value_handle: SsaValueHandle,
     ) {
         let suballocator = &mut self.body.suballocator;
         match &mut self.body.instructions[self.instruction_handle] {
@@ -595,7 +597,7 @@ impl<'a, 'db> InstructionViewMut<'a, 'db> {
                     *jump_destination_handle, destination_handle,
                     "instruction does not jump to destination"
                 );
-                block_argument_handles.add_last(suballocator, value);
+                block_argument_handles.add_last(suballocator, value_handle);
             }
             Instruction::ConditionalBranch {
                 true_block_handle,
@@ -606,11 +608,11 @@ impl<'a, 'db> InstructionViewMut<'a, 'db> {
             } => {
                 let mut branched = false;
                 if *true_block_handle == destination_handle {
-                    true_block_argument_handles.add_last(suballocator, value);
+                    true_block_argument_handles.add_last(suballocator, value_handle);
                     branched = true;
                 }
                 if *false_block_handle == destination_handle {
-                    false_block_argument_handles.add_last(suballocator, value);
+                    false_block_argument_handles.add_last(suballocator, value_handle);
                     branched = true;
                 }
                 assert!(branched, "instruction does not branch to destination");
@@ -630,14 +632,14 @@ impl<'a, 'db> ValueView<'a, 'db> {
     }
 
     pub(crate) fn alias_target(&self) -> Option<SsaValueHandle> {
-        self.body.values[self.value_handle].alias_handle
+        self.body.values[self.value_handle].alias_target_handle
     }
 
     /// The value this one stands for once every alias is followed: itself, if it isn't an alias.
     pub(crate) fn resolved_handle(&self) -> SsaValueHandle {
         let mut current_value = self.value_handle;
         for _ in 0..=self.body.values.count() {
-            match self.body.values[current_value].alias_handle {
+            match self.body.values[current_value].alias_target_handle {
                 Some(original) => current_value = original,
                 None => return current_value,
             }
@@ -685,6 +687,6 @@ impl<'a, 'db> ValueViewMut<'a, 'db> {
             "aliasing values of different types"
         );
 
-        self.body.values[self.value_handle].alias_handle = Some(original);
+        self.body.values[self.value_handle].alias_target_handle = Some(original);
     }
 }
