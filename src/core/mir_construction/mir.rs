@@ -1,3 +1,4 @@
+use crate::core::common::handle_collections::Handle;
 use crate::core::common::handle_collections::handle_impl;
 use crate::core::common::handle_collections::handle_list::{
     HandleArrayList, HandleArrayListAllocator,
@@ -25,11 +26,11 @@ pub(crate) struct MirBody<'db> {
 pub(crate) struct SsaValue<'db> {
     ty: Ty<'db>,
     alias_target_handle: Option<SsaValueHandle>,
-    origin: ValueOrigin,
+    origin: SsaValueOrigin,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, salsa::SalsaValue)]
-pub(crate) enum ValueOrigin {
+pub(crate) enum SsaValueOrigin {
     InstructionResult(InstructionHandle, u16),
     Parameter(BlockHandle, u16),
 }
@@ -54,7 +55,7 @@ pub(crate) enum InstructionKind<'db, T> {
 
     // Literals
     IntegerLiteral {
-        value: u128,
+        value: i128,
     },
     BooleanLiteral {
         value: bool,
@@ -175,6 +176,11 @@ impl<'db> MirBody<'db> {
         &self.block_order
     }
 
+    /// Returns the block where execution starts, whose parameters are the function's parameters.
+    pub(crate) fn entry_block_handle(&self) -> BlockHandle {
+        self.block_order[0]
+    }
+
     pub(crate) fn ssa_value_handles(&self) -> impl Iterator<Item = SsaValueHandle> + '_ {
         self.values.keys()
     }
@@ -281,7 +287,7 @@ impl<'db> MirBody<'db> {
             let result_ssa_handle = self.values.add(SsaValue {
                 ty,
                 alias_target_handle: None,
-                origin: ValueOrigin::InstructionResult(
+                origin: SsaValueOrigin::InstructionResult(
                     instruction_handle,
                     u16::try_from(i).unwrap(),
                 ),
@@ -378,6 +384,23 @@ impl<'db> Instruction<'db> {
     }
 }
 
+impl<'db> MirSignature<'db> {
+    pub(crate) fn parameter_types(&self) -> &[Ty<'db>] {
+        &self.parameter_types
+    }
+
+    pub(crate) fn return_type(&self) -> Ty<'db> {
+        self.return_type
+    }
+}
+
+impl BlockHandle {
+    /// Returns the block's name in the MIR dump and in LLVM IR (e.g. `block0`).
+    pub(crate) fn name(self) -> String {
+        format!("block{}", self.index())
+    }
+}
+
 impl<'a, 'db> BlockView<'a, 'db> {
     pub(crate) fn instructions(&self) -> &'a [InstructionHandle] {
         &self.body.blocks[self.block_handle].instruction_handles
@@ -415,12 +438,12 @@ impl<'a, 'db> BlockViewMut<'a, 'db> {
         self.body.values.add(SsaValue {
             ty,
             alias_target_handle: None,
-            origin: ValueOrigin::Parameter(self.block_handle, u16::try_from(count - 1).unwrap()),
+            origin: SsaValueOrigin::Parameter(self.block_handle, u16::try_from(count - 1).unwrap()),
         })
     }
 
     pub(crate) fn remove_parameter(&mut self, parameter_handle: SsaValueHandle) {
-        let ValueOrigin::Parameter(block_handle, index) =
+        let SsaValueOrigin::Parameter(block_handle, index) =
             self.body.value(parameter_handle).origin()
         else {
             panic!("the value is not a block parameter");
@@ -438,7 +461,7 @@ impl<'a, 'db> BlockViewMut<'a, 'db> {
         let count = parameters.count(&self.body.suballocator);
         for i in index..count {
             let value_handle = parameters.get(&self.body.suballocator, i).unwrap();
-            if let ValueOrigin::Parameter(_, num) = &mut self.body.values[value_handle].origin {
+            if let SsaValueOrigin::Parameter(_, num) = &mut self.body.values[value_handle].origin {
                 *num = u16::try_from(i).unwrap();
             }
         }
@@ -627,7 +650,7 @@ impl<'a, 'db> ValueView<'a, 'db> {
         self.body.values[self.value_handle].ty
     }
 
-    pub(crate) fn origin(&self) -> ValueOrigin {
+    pub(crate) fn origin(&self) -> SsaValueOrigin {
         self.body.values[self.resolved_handle()].origin
     }
 
@@ -653,12 +676,12 @@ impl<'a, 'db> ValueView<'a, 'db> {
             return false;
         }
         match self.body.values[self.value_handle].origin {
-            ValueOrigin::InstructionResult(instruction_handle, index) => {
+            SsaValueOrigin::InstructionResult(instruction_handle, index) => {
                 self.body.instruction_results[instruction_handle]
                     .get(&self.body.suballocator, index as usize)
                     == Some(self.value_handle)
             }
-            ValueOrigin::Parameter(block_handle, index) => {
+            SsaValueOrigin::Parameter(block_handle, index) => {
                 self.body.blocks[block_handle]
                     .parameter_handles
                     .get(&self.body.suballocator, index as usize)

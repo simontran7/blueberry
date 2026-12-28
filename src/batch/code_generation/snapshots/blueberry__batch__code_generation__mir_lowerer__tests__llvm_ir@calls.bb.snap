@@ -1,0 +1,72 @@
+---
+source: src/batch/code_generation/mir_lowerer.rs
+expression: module.print_to_string().to_string()
+input_file: src/batch/code_generation/snapshot_inputs/calls.bb
+---
+; ModuleID = 'calls'
+source_filename = "calls"
+
+define i32 @calls.LIMIT() {
+block0:
+  ret i32 10
+}
+
+define i32 @calls.main() {
+block0:
+  %call = call i32 @calls.limited(i32 3)
+  ret i32 %call
+}
+
+define i32 @calls.limited(i32 %0) {
+block0:
+  call void @calls.nothing()
+  %call = call i32 @calls.LIMIT()
+  %call1 = call i32 @calls.limited.smaller(i32 %0, i32 %call)
+  ret i32 %call1
+}
+
+define i32 @calls.limited.smaller(i32 %0, i32 %1) {
+block0:
+  %compare = icmp slt i32 %0, %1
+  br i1 %compare, label %block1, label %block2
+
+block1:                                           ; preds = %block0
+  br label %block3
+
+block2:                                           ; preds = %block0
+  br label %block3
+
+block3:                                           ; preds = %block2, %block1
+  %phi = phi i32 [ %0, %block1 ], [ %1, %block2 ]
+  ret i32 %phi
+}
+
+define void @calls.nothing() {
+block0:
+  ret void
+}
+
+define void @calls.forever() {
+block0:
+  br label %block1
+
+block1:                                           ; preds = %block1, %block0
+  br label %block1
+}
+
+define i32 @calls.stuck() {
+block0:
+  call void @calls.forever()
+  unreachable
+}
+
+define i32 @calls.impossible() {
+block0:
+  unreachable
+}
+
+define i32 @main() {
+entry:
+  %exit_code = call i32 @calls.main()
+  ret i32 %exit_code
+}

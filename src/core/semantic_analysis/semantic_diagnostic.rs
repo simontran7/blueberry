@@ -578,9 +578,15 @@ impl<'db> UnresolvedSemanticDiagnostic<'db> {
                     nodes::BinaryOperator::Mod => {
                         format!("cannot calculate the remainder of `{lhs}` divided by `{rhs}`")
                     }
-                    _ => unreachable!(
-                        "`coerce_or_report` reports mismatches for non-arithmetic operators"
-                    ),
+                    nodes::BinaryOperator::Lt
+                    | nodes::BinaryOperator::Gt
+                    | nodes::BinaryOperator::Le
+                    | nodes::BinaryOperator::Ge
+                    | nodes::BinaryOperator::Eq
+                    | nodes::BinaryOperator::Ne => format!("cannot compare `{lhs}` with `{rhs}`"),
+                    nodes::BinaryOperator::And | nodes::BinaryOperator::Or => {
+                        unreachable!("`coerce_or_report` reports mismatches for `and` and `or`")
+                    }
                 };
 
                 Diagnostic::new(

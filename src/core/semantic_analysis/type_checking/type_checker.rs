@@ -94,10 +94,10 @@ struct BinaryOperatorRule {
 enum OperandTypes {
     /// both operands are [`Bool`](crate::core::semantic_analysis::type_checking::types::TyKind::Bool)
     Bool,
-    /// both operands have the same type, whichever it is
-    Same,
     /// both operands have the same integer type
     SameInteger,
+    /// both operands have the same integer type, or are both `Bool`
+    SameIntegerOrBool,
 }
 
 enum ResultType {
@@ -998,11 +998,17 @@ impl<'a, 'db> TypeChecker<'a, 'db> {
         self.coerce_or_report(lhs_ty, lhs_expectation, lhs_handle);
         let lhs_reachable = self.is_reachable; // saves the lhs's reachability, since the lhs always runs
 
-        // `+`, `-`, `*`, `div` and `mod` can only be applied to integers. This is checked on the lhs before the rhs is
-        // checked, since the rhs is checked expecting the lhs's type, which is only right if the lhs
-        // is an integer.
-        let operator_cannot_be_applied = matches!(rule.operands, OperandTypes::SameInteger)
-            && self.unify_with_integer(lhs_ty).is_err();
+        // `+`, `-`, `*`, `div` and `mod` can only be applied to integers, and comparisons to integers
+        // and `Bool`s. This is checked on the lhs before the rhs is checked, since the rhs is checked
+        // expecting the lhs's type, which is only right if the operator can be applied to the lhs.
+        let operator_cannot_be_applied = match rule.operands {
+            OperandTypes::Bool => false, // `coerce_or_report` already reported a lhs that isn't a `Bool`
+            OperandTypes::SameInteger => self.unify_with_integer(lhs_ty).is_err(),
+            OperandTypes::SameIntegerOrBool => matches!(
+                self.inference.shallow_resolve(lhs_ty).kind(self.db),
+                TyKind::Tuple(_) | TyKind::Function { .. }
+            ),
+        };
 
         let rhs_expectation = if let OperandTypes::Bool = rule.operands {
             // the rhs must be a `Bool` even when the lhs isn't. Without this, in `5 and x`,
@@ -1248,7 +1254,7 @@ impl nodes::BinaryOperator {
                 short_circuits: false,
             },
             Self::Lt | Self::Gt | Self::Le | Self::Ge | Self::Eq | Self::Ne => BinaryOperatorRule {
-                operands: OperandTypes::Same,
+                operands: OperandTypes::SameIntegerOrBool,
                 result: ResultType::Bool,
                 short_circuits: false,
             },
@@ -1351,6 +1357,28 @@ mod tests {
             let file = SourceFileKey::new(&db, path.to_path_buf(), input);
             let mut out = String::new();
             for diagnostic in semantic_diagnostics_of(&db, file) {
+                writeln!(
+                    out,
+                    "{} {}: {}",
+                    diagnostic.code,
+                    usize::from(diagnostic.range.start()),
+                    diagnostic.message
+                )
+                .unwrap();
+            }
+            insta::assert_snapshot!(out);
+        });
+    }
+
+    #[test]
+    fn test_root_file_diagnostics() {
+        insta::glob!("snapshot_inputs", "root_files/*.bb", |path| {
+            let db = BlueberryDatabase::default();
+            let root_file_path = FilePath::new(path.file_name().unwrap());
+            let modules =
+                ModuleMap::load_reachable(&db, path.parent().unwrap(), root_file_path).unwrap();
+            let mut out = String::new();
+            for diagnostic in semantic_diagnostics_of(&db, modules.root_file(&db).unwrap()) {
                 writeln!(
                     out,
                     "{} {}: {}",

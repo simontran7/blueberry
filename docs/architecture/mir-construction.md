@@ -97,43 +97,45 @@ func without_else(c: Bool) -> I32 {
 
 `x = 1` and `x = 2` become two values, `v1` and `v2`. Each value has exactly one definition, so a pass can look up where a value came from without following control flow.
 
-In blueberry, a value is represented as an `SsaValue` struct, which holds the value's type and a `ValueOrigin` recording its one definition.
+In blueberry, a value is represented as an `SsaValue` struct, which holds the value's type and an `SsaValueOrigin` recording its one definition.
 
 ```rust
 pub(crate) struct SsaValue<'db> {
     ty: Ty<'db>,
     alias_handle: Option<SsaValueHandle>,
-    origin: ValueOrigin,
+    origin: SsaValueOrigin,
 }
 
-pub(crate) enum ValueOrigin {
+pub(crate) enum SsaValueOrigin {
     InstructionResult(InstructionHandle, u16),
     Parameter(BlockHandle, u16),
 }
 ```
 
-`v1` and `v2` are both instruction results, `ValueOrigin::InstructionResult(instruction, index)`, where `index` says which of the instruction's results the value is (here, the only result of an `IntegerLiteral`). The `alias_handle` field is covered below, after block parameters.
+`v1` and `v2` are both instruction results, `SsaValueOrigin::InstructionResult(instruction, index)`, where `index` says which of the instruction's results the value is (here, the only result of an `IntegerLiteral`). The `alias_handle` field is covered below, after block parameters.
 
 The trouble starts at merge points. The final `x` is `v1` if the `if` was skipped and `v2` if it was taken, and no single assignment says which. The classical fix is a **phi node** at the merge point, `v3 = phi(v1, v2)`, which picks the operand of whichever predecessor ran. Every other instruction computes its results from its operands, but a phi node's result depends on which block jumped to it. So phi nodes have to sit at the top of their block, and every pass has to handle them as a special case.
 
 Blueberry uses **block parameters** in place of phi nodes. A block declares parameters, like a function, and every jump to it passes one **block argument** per parameter, like a call. Here is `without_else` in MIR, from its snapshot:
 
 ```text
-Block0(v0: Bool):
-    v1 = IntegerLiteral 1
-    ConditionalBranch v0, Block1, Block2(v1)
+func without_else(Bool) -> I32 {
+block0(v0: Bool):
+    v1 = integer 1
+    conditional_branch v0, block1, block2(v1)
 
-Block1:
-    v2 = IntegerLiteral 2
-    Jump Block2(v2)
+block1:
+    v2 = integer 2
+    jump block2(v2)
 
-Block2(v3: I32):
-    Return v3
+block2(v3: I32):
+    return v3
+}
 ```
 
-`v3` is the merged `x`. `Block1` passes `v2`, and the `false` edge of the `ConditionalBranch` passes `v1`. What would have been the phi node's operands now sit on the predecessors' terminators, and `v3` is an ordinary value defined on entry to `Block2`.
+`v3` is the merged `x`. `block1` passes `v2`, and the `false` edge of the `ConditionalBranch` passes `v1`. What would have been the phi node's operands now sit on the predecessors' terminators, and `v3` is an ordinary value defined on entry to `block2`.
 
-In blueberry, a block parameter is the other kind of definition. `ValueOrigin::Parameter(block, index)` is the `index`-th parameter of a block. `v3` is `Parameter(Block2, 0)`, and `v0`, the function's parameter `c`, is `Parameter(Block0, 0)`. Every value comes from one of these two places.
+In blueberry, a block parameter is the other kind of definition. `SsaValueOrigin::Parameter(block, index)` is the `index`-th parameter of a block. `v3` is `Parameter(block2, 0)`, and `v0`, the function's parameter `c`, is `Parameter(block0, 0)`. Every value comes from one of these two places.
 
 Values often come in lists, such as a block's parameters, a terminator's block arguments, a call's arguments, or an instruction's results. Every such list is a `HandleArrayList`, a 4-byte `Copy` handle into the one `HandleArrayListAllocator` the body owns (its `suballocator`). A body has many of these lists and most hold zero to three values, so giving each a `Vec` (24 bytes plus a heap allocation) would take more memory than the values themselves.
 
@@ -141,12 +143,12 @@ A value can also be an alias of another value, which its `alias_handle` points t
 
 ## HIR Lowering
 
-**Lowering** translates a program from a higher-level IR into a lower-level one. HIR lowering turns a body's HIR, a tree, into its MIR, a CFG in SSA form. That means solving two mismatches between them. The first is nesting. The HIR is a tree, and the MIR is flat, a list of blocks that are each a flat list of instructions. Lowering flattens two kinds of nesting. Nested values become a sequence of instructions in the current block. The lowerer walks the tree recursively, mostly in **post-order**, so a child is lowered before its parent, because an instruction's operands have to exist before it does. `x + 1` becomes `IntegerLiteral 1`, then a `Binary Add` that uses it. Nested control flow becomes separate blocks. Since control flow ends the current block, the lowerer emits a terminator, and the block is done, since a block can only jump at its end. Specifically, `return` ends it with a `Return`, `break` and `continue` with a `Jump` to their loop's exit or body block, `if`, `and` and `or` with a `ConditionalBranch`, and `loop` with a `Jump` into its body block. `if`, `and`, `or` and `loop` then create new blocks for their parts, and lowering carries on in one of them (see the sections below). The second is variables. In the HIR, a local is a binding that can be assigned many times, but in SSA every value is assigned once. So a binding isn't a value. It's a name that points at a different value at different points in the program. This means that the lowerer has to replace every read of a binding with the value the binding points to at that point, and the binding itself never makes it into the MIR. To do that, for each `let` or assignment, the lowerer lowers the right-hand side to a value, then records that value as the binding's current one (`write_variable`). For each read of the binding, it looks up the binding's current value (`read_variable`). Within one block, that's a lookup. In a block that never assigned the binding, such as the merge block after an `if`, the value has to be found in the block's predecessors, and merged with a block parameter if they disagree (see [SSA Construction](#ssa-construction)).
+**Lowering** translates a program from a higher-level IR into a lower-level one. HIR lowering turns a body's HIR, a tree, into its MIR, a CFG in SSA form. That means solving two mismatches between them. The first is nesting. The HIR is a tree, and the MIR is flat, a list of blocks that are each a flat list of instructions. Lowering flattens two kinds of nesting. Nested values become a sequence of instructions in the current block. The lowerer walks the tree recursively, mostly in **post-order**, so a child is lowered before its parent, because an instruction's operands have to exist before it does. `x + 1` becomes `integer 1`, then an `add` that uses it. Nested control flow becomes separate blocks. Since control flow ends the current block, the lowerer emits a terminator, and the block is done, since a block can only jump at its end. Specifically, `return` ends it with a `Return`, `break` and `continue` with a `Jump` to their loop's exit or body block, `if`, `and` and `or` with a `ConditionalBranch`, and `loop` with a `Jump` into its body block. `if`, `and`, `or` and `loop` then create new blocks for their parts, and lowering carries on in one of them (see the sections below). The second is variables. In the HIR, a local is a binding that can be assigned many times, but in SSA every value is assigned once. So a binding isn't a value. It's a name that points at a different value at different points in the program. This means that the lowerer has to replace every read of a binding with the value the binding points to at that point, and the binding itself never makes it into the MIR. To do that, for each `let` or assignment, the lowerer lowers the right-hand side to a value, then records that value as the binding's current one (`write_variable`). For each read of the binding, it looks up the binding's current value (`read_variable`). Within one block, that's a lookup. In a block that never assigned the binding, such as the merge block after an `if`, the value has to be found in the block's predecessors, and merged with a block parameter if they disagree (see [SSA Construction](#ssa-construction)).
 
-In blueberry, the lowerer is the `HirLowerer` struct, and one is created for each body:
+In blueberry, the lowerer is the `HirBodyLowerer` struct, and one is created for each body:
 
 ```rust
-pub(crate) struct HirLowerer<'a, 'db> {
+pub(crate) struct HirBodyLowerer<'a, 'db> {
     db: &'db dyn crate::Db,
     hir: &'a nodes::Body<'db>,
     semantics: &'a BodySemantics<'db>,
@@ -177,7 +179,7 @@ type Lowered = Result<Option<SsaValueHandle>, Diverged>;
 
 - `Ok(Some(value))` is the usual case.
 - `Ok(None)` means that the expression is zero-sized (e.g., `()`, or `((), ())`). Its type has only one possible value, so there's nothing to compute, store or pass around, and the MIR leaves it out. Lowering carries on after it.
-- `Err(Diverged)` means that control never gets past the expression (e.g., `return`, `break`), so the current block already ends in a terminator. Most callers pass it up with `?`, which skips the code that can never run. An `if`, `and` or `or` doesn't pass up a branch's `Diverged`, because the other branch may still reach the merge block, and neither does a `loop` for its body, because a `break` may still reach the exit block.
+- `Err(Diverged)` means that control never gets past the expression (e.g., `return`, `break`, or anything of type `Bottom`, which has no values), so the current block already ends in a terminator. Most callers pass it up with `?`, which skips the code that can never run. An `if`, `and` or `or` doesn't pass up a branch's `Diverged`, because the other branch may still reach the merge block, and neither does a `loop` for its body, because a `break` may still reach the exit block.
 
 ### `if`
 

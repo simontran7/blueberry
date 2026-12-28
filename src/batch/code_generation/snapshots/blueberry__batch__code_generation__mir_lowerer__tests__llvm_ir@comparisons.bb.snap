@@ -1,0 +1,31 @@
+---
+source: src/batch/code_generation/mir_lowerer.rs
+expression: module.print_to_string().to_string()
+input_file: src/batch/code_generation/snapshot_inputs/comparisons.bb
+---
+; ModuleID = 'comparisons'
+source_filename = "comparisons"
+
+define i1 @comparisons.signed(i32 %0, i32 %1) {
+block0:
+  %compare = icmp slt i32 %0, %1
+  ret i1 %compare
+}
+
+define i1 @comparisons.unsigned(i32 %0, i32 %1) {
+block0:
+  %compare = icmp ult i32 %0, %1
+  ret i1 %compare
+}
+
+define i1 @comparisons.equal(i1 %0, i1 %1) {
+block0:
+  %compare = icmp eq i1 %0, %1
+  ret i1 %compare
+}
+
+define i1 @comparisons.invert(i1 %0) {
+block0:
+  %not = xor i1 %0, true
+  ret i1 %not
+}

@@ -1,0 +1,215 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/constant_cycles.bb
+---
+const A: I32
+└─ Path: `I32`
+   ├─ name: `B`
+   └─ range: [43, 44)
+
+const B: I32
+└─ Path: `I32`
+   ├─ name: `A`
+   └─ range: [61, 62)
+
+const ITSELF: I32
+└─ Binary: `I32`
+   ├─ operator: `+`
+   ├─ lhs
+   │  └─ Path: `I32`
+   │     ├─ name: `ITSELF`
+   │     └─ range: [105, 111)
+   ├─ rhs
+   │  └─ Integer: `I32`
+   │     ├─ value: `1`
+   │     └─ range: [114, 115)
+   └─ range: [105, 115)
+
+const THROUGH: I32
+└─ Call: `I32`
+   ├─ callee
+   │  └─ Path: `() -> I32`
+   │     ├─ name: `helper`
+   │     └─ range: [166, 172)
+   └─ range: [166, 174)
+
+func helper() -> I32
+└─ Block: `I32`
+   ├─ tail
+   │  └─ Path: `I32`
+   │     ├─ name: `THROUGH`
+   │     └─ range: [199, 206)
+   └─ range: [197, 208)
+
+const LOOPING: I32
+└─ Call: `I32`
+   ├─ callee
+   │  └─ Path: `(I32) -> I32`
+   │     ├─ name: `looping`
+   │     └─ range: [268, 275)
+   ├─ argument
+   │  └─ Integer: `I32`
+   │     ├─ value: `3`
+   │     └─ range: [276, 277)
+   └─ range: [268, 278)
+
+func looping(n: I32) -> I32
+└─ Block: `I32`
+   ├─ tail
+   │  └─ If: `I32`
+   │     ├─ condition
+   │     │  └─ Binary: `Bool`
+   │     │     ├─ operator: `==`
+   │     │     ├─ lhs
+   │     │     │  └─ Path: `I32`
+   │     │     │     ├─ name: `n`
+   │     │     │     └─ range: [313, 314)
+   │     │     ├─ rhs
+   │     │     │  └─ Integer: `I32`
+   │     │     │     ├─ value: `0`
+   │     │     │     └─ range: [318, 319)
+   │     │     └─ range: [313, 319)
+   │     ├─ then_branch
+   │     │  └─ Block: `I32`
+   │     │     ├─ tail
+   │     │     │  └─ Path: `I32`
+   │     │     │     ├─ name: `LOOPING`
+   │     │     │     └─ range: [322, 329)
+   │     │     └─ range: [320, 331)
+   │     ├─ else_branch
+   │     │  └─ Block: `I32`
+   │     │     ├─ tail
+   │     │     │  └─ Call: `I32`
+   │     │     │     ├─ callee
+   │     │     │     │  └─ Path: `(I32) -> I32`
+   │     │     │     │     ├─ name: `looping`
+   │     │     │     │     └─ range: [339, 346)
+   │     │     │     ├─ argument
+   │     │     │     │  └─ Binary: `I32`
+   │     │     │     │     ├─ operator: `-`
+   │     │     │     │     ├─ lhs
+   │     │     │     │     │  └─ Path: `I32`
+   │     │     │     │     │     ├─ name: `n`
+   │     │     │     │     │     └─ range: [347, 348)
+   │     │     │     │     ├─ rhs
+   │     │     │     │     │  └─ Integer: `I32`
+   │     │     │     │     │     ├─ value: `1`
+   │     │     │     │     │     └─ range: [351, 352)
+   │     │     │     │     └─ range: [347, 352)
+   │     │     │     └─ range: [339, 353)
+   │     │     └─ range: [337, 355)
+   │     └─ range: [310, 355)
+   └─ range: [308, 357)
+
+const OUTSIDE: I32
+└─ Path: `I32`
+   ├─ name: `A`
+   └─ range: [419, 420)
+
+const FACTORIAL: I32
+└─ Call: `I32`
+   ├─ callee
+   │  └─ Path: `(I32) -> I32`
+   │     ├─ name: `factorial`
+   │     └─ range: [476, 485)
+   ├─ argument
+   │  └─ Integer: `I32`
+   │     ├─ value: `5`
+   │     └─ range: [486, 487)
+   └─ range: [476, 488)
+
+func factorial(n: I32) -> I32
+└─ Block: `I32`
+   ├─ tail
+   │  └─ If: `I32`
+   │     ├─ condition
+   │     │  └─ Binary: `Bool`
+   │     │     ├─ operator: `<=`
+   │     │     ├─ lhs
+   │     │     │  └─ Path: `I32`
+   │     │     │     ├─ name: `n`
+   │     │     │     └─ range: [525, 526)
+   │     │     ├─ rhs
+   │     │     │  └─ Integer: `I32`
+   │     │     │     ├─ value: `1`
+   │     │     │     └─ range: [530, 531)
+   │     │     └─ range: [525, 531)
+   │     ├─ then_branch
+   │     │  └─ Block: `I32`
+   │     │     ├─ tail
+   │     │     │  └─ Integer: `I32`
+   │     │     │     ├─ value: `1`
+   │     │     │     └─ range: [534, 535)
+   │     │     └─ range: [532, 537)
+   │     ├─ else_branch
+   │     │  └─ Block: `I32`
+   │     │     ├─ tail
+   │     │     │  └─ Binary: `I32`
+   │     │     │     ├─ operator: `*`
+   │     │     │     ├─ lhs
+   │     │     │     │  └─ Path: `I32`
+   │     │     │     │     ├─ name: `n`
+   │     │     │     │     └─ range: [545, 546)
+   │     │     │     ├─ rhs
+   │     │     │     │  └─ Call: `I32`
+   │     │     │     │     ├─ callee
+   │     │     │     │     │  └─ Path: `(I32) -> I32`
+   │     │     │     │     │     ├─ name: `factorial`
+   │     │     │     │     │     └─ range: [549, 558)
+   │     │     │     │     ├─ argument
+   │     │     │     │     │  └─ Binary: `I32`
+   │     │     │     │     │     ├─ operator: `-`
+   │     │     │     │     │     ├─ lhs
+   │     │     │     │     │     │  └─ Path: `I32`
+   │     │     │     │     │     │     ├─ name: `n`
+   │     │     │     │     │     │     └─ range: [559, 560)
+   │     │     │     │     │     ├─ rhs
+   │     │     │     │     │     │  └─ Integer: `I32`
+   │     │     │     │     │     │     ├─ value: `1`
+   │     │     │     │     │     │     └─ range: [563, 564)
+   │     │     │     │     │     └─ range: [559, 564)
+   │     │     │     │     └─ range: [549, 565)
+   │     │     │     └─ range: [545, 565)
+   │     │     └─ range: [543, 567)
+   │     └─ range: [522, 567)
+   └─ range: [520, 569)
+
+const ONE: I32
+└─ Integer: `I32`
+   ├─ value: `1`
+   └─ range: [608, 609)
+
+const TWO: I32
+└─ Binary: `I32`
+   ├─ operator: `+`
+   ├─ lhs
+   │  └─ Path: `I32`
+   │     ├─ name: `ONE`
+   │     └─ range: [628, 631)
+   ├─ rhs
+   │  └─ Path: `I32`
+   │     ├─ name: `ONE`
+   │     └─ range: [634, 637)
+   └─ range: [628, 637)
+
+func nested() -> I32
+└─ Block: `I32`
+   ├─ Definition
+   │  └─ range: [667, 684)
+   ├─ Definition
+   │  └─ range: [689, 706)
+   ├─ tail
+   │  └─ Path: `I32`
+   │     ├─ name: `C`
+   │     └─ range: [711, 712)
+   ├─ definitions
+   │  ├─ const C: I32
+   │  │  └─ Path: `I32`
+   │  │     ├─ name: `D`
+   │  │     └─ range: [682, 683)
+   │  └─ const D: I32
+   │     └─ Path: `I32`
+   │        ├─ name: `C`
+   │        └─ range: [704, 705)
+   └─ range: [661, 714)

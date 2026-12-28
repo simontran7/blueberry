@@ -1,0 +1,43 @@
+---
+source: src/batch/code_generation/mir_lowerer.rs
+expression: module.print_to_string().to_string()
+input_file: src/batch/code_generation/snapshot_inputs/imports.bb
+---
+; ModuleID = 'imports'
+source_filename = "imports"
+
+define i32 @imports.main() {
+block0:
+  %call = call i32 @shapes.square.area(i32 4)
+  ret i32 %call
+}
+
+define i32 @shapes.square.area(i32 %0) {
+block0:
+  %checked = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %0, i32 %0)
+  %mul = extractvalue { i32, i1 } %checked, 0
+  %overflows = extractvalue { i32, i1 } %checked, 1
+  br i1 %overflows, label %trap, label %continue
+
+trap:                                             ; preds = %block0
+  call void @llvm.trap()
+  unreachable
+
+continue:                                         ; preds = %block0
+  ret i32 %mul
+}
+
+; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #0
+
+; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+declare void @llvm.trap() #1
+
+define i32 @main() {
+entry:
+  %exit_code = call i32 @imports.main()
+  ret i32 %exit_code
+}
+
+attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

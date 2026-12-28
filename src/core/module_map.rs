@@ -9,6 +9,10 @@ use crate::core::source_file_key::SourceFileKey;
 
 #[salsa::input(singleton, debug)]
 pub(crate) struct ModuleMap {
+    /// The file the program starts from. `None` if a whole folder was loaded, because then no file
+    /// was chosen as the start.
+    #[returns(copy)]
+    pub(crate) root_file: Option<SourceFileKey>,
     #[returns(ref)]
     files: BTreeMap<ModulePath, SourceFileKey>,
     /// Modules whose file exists but can't be read, with the reason.
@@ -52,28 +56,28 @@ impl ModuleMap {
                 }
             }
         }
-        Ok(Self::new(db, files, unreadable))
+        Ok(Self::new(db, None, files, unreadable))
     }
 
     /// Creates the module map of the project at `project_root` from only the files reachable from
-    /// `entry_path` (a path relative to `project_root`).
+    /// `root_file_path` (a path relative to `project_root`).
     ///
     /// # Errors
     ///
-    /// Returns an error if the entry file can't be read.
+    /// Returns an error if the root file can't be read.
     pub(crate) fn load_reachable(
         db: &dyn crate::Db,
         project_root: &FilePath,
-        entry_path: &FilePath,
+        root_file_path: &FilePath,
     ) -> io::Result<Self> {
-        let entry_absolute_path = project_root.join(entry_path);
-        let entry_contents = fs::read_to_string(&entry_absolute_path)?;
-        let entry_file = SourceFileKey::new(db, entry_absolute_path, entry_contents);
+        let root_file_absolute_path = project_root.join(root_file_path);
+        let root_file_contents = fs::read_to_string(&root_file_absolute_path)?;
+        let root_file = SourceFileKey::new(db, root_file_absolute_path, root_file_contents);
 
         let mut files = BTreeMap::new();
-        files.insert(ModulePath::from_file_path(entry_path), entry_file);
+        files.insert(ModulePath::from_file_path(root_file_path), root_file);
         let mut unreadable = BTreeMap::new();
-        let mut queue = VecDeque::from([entry_file]);
+        let mut queue = VecDeque::from([root_file]);
 
         while let Some(current_file) = queue.pop_front() {
             for import_path in imports_of(db, current_file).paths() {
@@ -98,11 +102,18 @@ impl ModuleMap {
             }
         }
 
-        Ok(Self::new(db, files, unreadable))
+        Ok(Self::new(db, Some(root_file), files, unreadable))
     }
 
     pub(crate) fn file(self, db: &dyn crate::Db, path: &ModulePath) -> Option<SourceFileKey> {
         self.files(db).get(path).copied()
+    }
+
+    /// Returns the path of the module that `file` is, the opposite of [`Self::file`].
+    pub(crate) fn path(self, db: &dyn crate::Db, file: SourceFileKey) -> Option<&ModulePath> {
+        self.files(db)
+            .iter()
+            .find_map(|(path, &candidate)| (candidate == file).then_some(path))
     }
 
     /// Why the file of the module at `path` can't be read, if it exists but can't be.

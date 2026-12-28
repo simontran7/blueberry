@@ -1,0 +1,184 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+expression: "HirDumper::new(&db, file).dump()"
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/comparisons.bb
+---
+func helper()
+└─ Block: `()`
+   └─ range: [14, 16)
+
+func comparisons(a: I32, b: I32, c: Bool, pair: (I32, I32))
+└─ Block: `()`
+   ├─ Expression;
+   │  ├─ Binary: `Bool`
+   │  │  ├─ operator: `==`
+   │  │  ├─ lhs
+   │  │  │  └─ Path: `I32`
+   │  │  │     ├─ name: `a`
+   │  │  │     └─ range: [84, 85)
+   │  │  ├─ rhs
+   │  │  │  └─ Path: `I32`
+   │  │  │     ├─ name: `b`
+   │  │  │     └─ range: [89, 90)
+   │  │  └─ range: [84, 90)
+   │  └─ range: [84, 91)
+   ├─ Expression;
+   │  ├─ Binary: `Bool`
+   │  │  ├─ operator: `!=`
+   │  │  ├─ lhs
+   │  │  │  └─ Path: `Bool`
+   │  │  │     ├─ name: `c`
+   │  │  │     └─ range: [96, 97)
+   │  │  ├─ rhs
+   │  │  │  └─ Boolean: `Bool`
+   │  │  │     ├─ value: `true`
+   │  │  │     └─ range: [101, 105)
+   │  │  └─ range: [96, 105)
+   │  └─ range: [96, 106)
+   ├─ Expression;
+   │  ├─ Binary: `Bool`
+   │  │  ├─ operator: `<`
+   │  │  ├─ lhs
+   │  │  │  └─ Path: `Bool`
+   │  │  │     ├─ name: `c`
+   │  │  │     └─ range: [111, 112)
+   │  │  ├─ rhs
+   │  │  │  └─ Boolean: `Bool`
+   │  │  │     ├─ value: `true`
+   │  │  │     └─ range: [115, 119)
+   │  │  └─ range: [111, 119)
+   │  └─ range: [111, 120)
+   ├─ Expression;
+   │  ├─ Binary: `Bool`
+   │  │  ├─ operator: `>=`
+   │  │  ├─ lhs
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `5`
+   │  │  │     └─ range: [125, 126)
+   │  │  ├─ rhs
+   │  │  │  └─ Path: `I32`
+   │  │  │     ├─ name: `a`
+   │  │  │     └─ range: [130, 131)
+   │  │  └─ range: [125, 131)
+   │  └─ range: [125, 132)
+   ├─ Expression;
+   │  ├─ Binary: `{error}`
+   │  │  ├─ operator: `==`
+   │  │  ├─ lhs
+   │  │  │  └─ Path: `(I32, I32)`
+   │  │  │     ├─ name: `pair`
+   │  │  │     └─ range: [184, 188)
+   │  │  ├─ rhs
+   │  │  │  └─ Tuple: `(I32, I32)`
+   │  │  │     ├─ Integer: `I32`
+   │  │  │     │  ├─ value: `1`
+   │  │  │     │  └─ range: [193, 194)
+   │  │  │     ├─ Integer: `I32`
+   │  │  │     │  ├─ value: `2`
+   │  │  │     │  └─ range: [196, 197)
+   │  │  │     └─ range: [192, 198)
+   │  │  └─ range: [184, 198)
+   │  └─ range: [184, 199)
+   ├─ Expression;
+   │  ├─ Binary: `{error}`
+   │  │  ├─ operator: `!=`
+   │  │  ├─ lhs
+   │  │  │  └─ Path: `(I32, I32)`
+   │  │  │     ├─ name: `pair`
+   │  │  │     └─ range: [204, 208)
+   │  │  ├─ rhs
+   │  │  │  └─ Path: `(I32, I32)`
+   │  │  │     ├─ name: `pair`
+   │  │  │     └─ range: [212, 216)
+   │  │  └─ range: [204, 216)
+   │  └─ range: [204, 217)
+   ├─ Expression;
+   │  ├─ Binary: `{error}`
+   │  │  ├─ operator: `<`
+   │  │  ├─ lhs
+   │  │  │  └─ Path: `(I32, I32)`
+   │  │  │     ├─ name: `pair`
+   │  │  │     └─ range: [222, 226)
+   │  │  ├─ rhs
+   │  │  │  └─ Path: `(I32, I32)`
+   │  │  │     ├─ name: `pair`
+   │  │  │     └─ range: [229, 233)
+   │  │  └─ range: [222, 233)
+   │  └─ range: [222, 234)
+   ├─ Expression;
+   │  ├─ Binary: `{error}`
+   │  │  ├─ operator: `==`
+   │  │  ├─ lhs
+   │  │  │  └─ Tuple: `()`
+   │  │  │     └─ range: [239, 241)
+   │  │  ├─ rhs
+   │  │  │  └─ Tuple: `()`
+   │  │  │     └─ range: [245, 247)
+   │  │  └─ range: [239, 247)
+   │  └─ range: [239, 248)
+   ├─ Expression;
+   │  ├─ Binary: `{error}`
+   │  │  ├─ operator: `==`
+   │  │  ├─ lhs
+   │  │  │  └─ Path: `() -> ()`
+   │  │  │     ├─ name: `helper`
+   │  │  │     └─ range: [253, 259)
+   │  │  ├─ rhs
+   │  │  │  └─ Path: `() -> ()`
+   │  │  │     ├─ name: `helper`
+   │  │  │     └─ range: [263, 269)
+   │  │  └─ range: [253, 269)
+   │  └─ range: [253, 270)
+   ├─ Expression;
+   │  ├─ Binary: `{error}`
+   │  │  ├─ operator: `==`
+   │  │  ├─ lhs
+   │  │  │  └─ Path: `(I32, I32)`
+   │  │  │     ├─ name: `pair`
+   │  │  │     └─ range: [312, 316)
+   │  │  ├─ rhs
+   │  │  │  └─ Integer: `I32`
+   │  │  │     ├─ value: `1`
+   │  │  │     └─ range: [320, 321)
+   │  │  └─ range: [312, 321)
+   │  └─ range: [312, 322)
+   ├─ Expression;
+   │  ├─ Binary: `Bool`
+   │  │  ├─ operator: `==`
+   │  │  ├─ lhs
+   │  │  │  └─ Path: `{error}`
+   │  │  │     ├─ name: `missing`
+   │  │  │     └─ range: [396, 403)
+   │  │  ├─ rhs
+   │  │  │  └─ Path: `(I32, I32)`
+   │  │  │     ├─ name: `pair`
+   │  │  │     └─ range: [407, 411)
+   │  │  └─ range: [396, 411)
+   │  └─ range: [396, 412)
+   ├─ Expression;
+   │  ├─ Binary: `Bool`
+   │  │  ├─ operator: `==`
+   │  │  ├─ lhs
+   │  │  │  └─ Path: `I32`
+   │  │  │     ├─ name: `a`
+   │  │  │     └─ range: [442, 443)
+   │  │  ├─ rhs
+   │  │  │  └─ Path: `(I32, I32)`
+   │  │  │     ├─ name: `pair`
+   │  │  │     └─ range: [447, 451)
+   │  │  └─ range: [442, 451)
+   │  └─ range: [442, 452)
+   ├─ Expression;
+   │  ├─ Binary: `Bool`
+   │  │  ├─ operator: `==`
+   │  │  ├─ lhs
+   │  │  │  └─ Path: `I32`
+   │  │  │     ├─ name: `a`
+   │  │  │     └─ range: [457, 458)
+   │  │  ├─ rhs
+   │  │  │  └─ Path: `Bool`
+   │  │  │     ├─ name: `c`
+   │  │  │     └─ range: [462, 463)
+   │  │  └─ range: [457, 463)
+   │  └─ range: [457, 464)
+   └─ range: [78, 466)

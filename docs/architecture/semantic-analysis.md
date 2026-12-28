@@ -248,6 +248,7 @@ Concretely, the type checker shallow resolves a type right before matching on it
 | `-e` | is the operand signed? (and, once the body is finished, did it end up unsigned?) |
 | a binary operator | is the left-hand side `Bottom`? |
 | arithmetic operators | is the operand an integer? |
+| comparison operators | is the left-hand side a tuple or a function? |
 | reading an expectation (e.g., an integer literal, an `if`) | is the expected type an integer type, or an unsolved inference variable? |
 
 It doesn't need to when it only passes a type along (returns it, stores it, or puts it in an expectation), nor when it calls `unify`, `coerce`, or pours into a funnel, since those shallow resolve their inputs themselves.
@@ -516,7 +517,7 @@ Each binary operator has a rule (`BinaryOperator::rule`) that says which types i
 - `a + b`, `a - b`, `a * b`, `a div b`, `a mod b`: `a` is checked first, and must be an integer type. Only then is `b` checked: with `a`'s type, and it must be `a`'s type. The expression has `a`'s type.
 
   The order matters when `a` isn't an integer. In `(1, 2) + 1`, the operator can't be applied, so that's reported, and `b` is checked with no expectation instead. Otherwise, the `1` would also be reported, for not being a tuple, which is only a consequence of the first mistake.
-- `a < b`, `a > b`, `a <= b`, `a >= b`, `a == b`, `a != b`: `a` is checked first, and can have any type. Then `b` is checked with `a`'s type, and must be `a`'s type, so that two values are only ever compared with a value of the same type. The expression has type `Bool`.
+- `a < b`, `a > b`, `a <= b`, `a >= b`, `a == b`, `a != b`: `a` is checked first, and must be an integer or a `Bool`. Then `b` is checked with `a`'s type, and must be `a`'s type, so that a value is only ever compared with a value of the same type. As with arithmetic, when `a` is a tuple or a function, the operator can't be applied, so that's reported, and `b` is checked with no expectation. The expression has type `Bool`.
 - `a and b`, `a or b`: both `a` and `b` are checked with `Bool`, and must be `Bool`, even when the other one isn't, so that a mistake on one side doesn't hide a mistake on the other. The expression has type `Bool`.
 
   `b` only runs when `a` doesn't already decide the result (`a and b` is `if a { b } else { false }`), so only `a`'s divergence counts: in `x and (return 1)`, the code after it is still reachable (see [Divergence](#divergence)).

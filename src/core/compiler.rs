@@ -27,14 +27,14 @@ impl<'db> Compiler<'db> {
         Ok(Self { db })
     }
 
-    /// Loads only `entry_path` (a path relative to `project_root`) and the files it imports,
+    /// Loads only `root_file_path` (a path relative to `project_root`) and the files it imports,
     /// directly or not.
     pub fn load_reachable(
         db: &'db dyn crate::Db,
         project_root: &FilePath,
-        entry_path: &FilePath,
+        root_file_path: &FilePath,
     ) -> io::Result<Self> {
-        ModuleMap::load_reachable(db, project_root, entry_path)?;
+        ModuleMap::load_reachable(db, project_root, root_file_path)?;
         Ok(Self { db })
     }
 

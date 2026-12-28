@@ -19,6 +19,5 @@ block0:
 
 func unit_parameter(I32) -> I32 {
 block0(v0: I32):
-    v1 = boolean true
     return v0
 }

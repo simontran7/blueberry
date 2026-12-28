@@ -1,0 +1,6 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+expression: out
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/root_files/main_returning_bool.bb
+---
+E0417 15: `main` has invalid return type `Bool`

@@ -7,7 +7,7 @@ use crate::core::semantic_analysis::name_resolution::resolver::Resolution;
 use crate::core::semantic_analysis::type_checking::type_checker::BodySemantics;
 use crate::core::semantic_analysis::type_checking::types::Ty;
 
-pub(crate) struct HirLowerer<'a, 'db> {
+pub(crate) struct HirBodyLowerer<'a, 'db> {
     db: &'db dyn crate::Db,
     hir: &'a nodes::Body<'db>,
     semantics: &'a BodySemantics<'db>,
@@ -31,7 +31,7 @@ type Lowered = Result<Option<SsaValueHandle>, Diverged>;
 /// Control flow ended while lowering an expression, so the code after it never runs.
 struct Diverged;
 
-impl<'a, 'db> HirLowerer<'a, 'db> {
+impl<'a, 'db> HirBodyLowerer<'a, 'db> {
     pub(crate) fn new(
         db: &'db dyn crate::Db,
         hir: &'a nodes::Body<'db>,
@@ -100,7 +100,7 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
 
     fn lower_expression(&mut self, expression_handle: ExpressionHandle) -> Lowered {
         let ty = self.semantics.expression_type(expression_handle);
-        match self.hir.store().expression(expression_handle) {
+        let ssa_handle = match self.hir.store().expression(expression_handle) {
             nodes::Expression::Error => {
                 unreachable!("MIR is only built for bodies without errors")
             }
@@ -123,10 +123,13 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
                 ty,
                 expression_handle,
             ))),
-            nodes::Expression::Integer { magnitude } => Ok(Some(
-                self.builder
-                    .emit_integer_literal(magnitude.unwrap(), ty, expression_handle),
-            )),
+            nodes::Expression::Integer { magnitude } => {
+                Ok(Some(self.builder.emit_integer_literal(
+                    magnitude.unwrap() as i128,
+                    ty,
+                    expression_handle,
+                )))
+            }
             nodes::Expression::UnaryOperation {
                 operator,
                 operand_handle,
@@ -188,7 +191,15 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
                 self.lower_break(expression_handle, *value_handle)
             }
             nodes::Expression::Continue => self.lower_continue(expression_handle),
+        }?;
+
+        // an expression of type `Bottom` never finishes, so the code after it never runs
+        if ty.is_bottom(self.db) {
+            self.builder.emit_unreachable(expression_handle);
+            return Err(Diverged);
         }
+
+        Ok(ssa_handle)
     }
 
     fn lower_optional_expression(
@@ -247,6 +258,19 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         operand_handle: ExpressionHandle,
         ty: Ty<'db>,
     ) -> Lowered {
+        // Lower a `neg`ated literal (e.g., `-128`) to a single integer. If we lowered `128` first and then
+        // negated it, `-128` would trap as an `I8`, because `128` doesn't fit in one.
+        if let nodes::UnaryOperator::Negation = operator
+            && let nodes::Expression::Integer { magnitude } =
+                self.hir.store().expression(operand_handle)
+        {
+            let value = -(magnitude.unwrap() as i128);
+            return Ok(Some(self.builder.emit_integer_literal(
+                value,
+                ty,
+                expression_handle,
+            )));
+        }
         let operand_ssa_handle = self.lower_expression(operand_handle)?.unwrap();
         Ok(Some(self.builder.emit_unary(
             operator,
@@ -274,37 +298,16 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
                     ty,
                 ),
             _ => {
-                let lhs_ssa_handle = self.lower_expression(lhs_handle)?;
-                let rhs_ssa_handle = self.lower_expression(rhs_handle)?;
-                match (lhs_ssa_handle, rhs_ssa_handle) {
-                    (Some(lhs_ssa_handle), Some(rhs_ssa_handle)) => {
-                        Ok(Some(self.builder.emit_binary(
-                            operator,
-                            lhs_ssa_handle,
-                            rhs_ssa_handle,
-                            ty,
-                            expression_handle,
-                        )))
-                    }
-                    // both operands are zero-sized, so they're always equal, and the operators that
-                    // accept equality are true
-                    (None, None) => {
-                        let value = matches!(
-                            operator,
-                            nodes::BinaryOperator::Eq
-                                | nodes::BinaryOperator::Le
-                                | nodes::BinaryOperator::Ge
-                        );
-                        Ok(Some(self.builder.emit_boolean_literal(
-                            value,
-                            ty,
-                            expression_handle,
-                        )))
-                    }
-                    _ => unreachable!(
-                        "semantic analysis already rejects operands of different types"
-                    ),
-                }
+                // the operands are integers or `Bool`s, so they're never zero-sized
+                let lhs_ssa_handle = self.lower_expression(lhs_handle)?.unwrap();
+                let rhs_ssa_handle = self.lower_expression(rhs_handle)?.unwrap();
+                Ok(Some(self.builder.emit_binary(
+                    operator,
+                    lhs_ssa_handle,
+                    rhs_ssa_handle,
+                    ty,
+                    expression_handle,
+                )))
             }
         }
     }
@@ -318,14 +321,15 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
                 Ok(Some(self.builder.read_variable(binding_handle)))
             }
             Resolution::Constant(constant) => {
-                if ty.is_zero_sized(self.db) {
+                // Using a `()` constant does nothing, so we skip it.
+                // Using a `Bottom` constant never returns, so we have to emit it.
+                if ty.is_zero_sized(self.db) && !ty.is_bottom(self.db) {
                     return Ok(None);
                 }
-                Ok(Some(self.builder.emit_constant(
-                    constant,
-                    ty,
-                    expression_handle,
-                )))
+                let result_type = (!ty.is_bottom(self.db)).then_some(ty);
+                Ok(self
+                    .builder
+                    .emit_constant(constant, result_type, expression_handle))
             }
             Resolution::Function(function) => Ok(Some(self.builder.emit_function_address(
                 function,
@@ -416,12 +420,8 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
             operand_ssa_handles.extend(self.lower_expression(argument_handle)?);
         }
 
-        let result_type = if ty.is_zero_sized(self.db) || ty.is_bottom(self.db) {
-            None
-        } else {
-            Some(ty)
-        };
-        let result_handle = match function {
+        let result_type = (!ty.is_zero_sized(self.db)).then_some(ty);
+        Ok(match function {
             Some(function) => self.builder.emit_call(
                 function,
                 &operand_ssa_handles,
@@ -433,14 +433,7 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
                 result_type,
                 expression_handle,
             ),
-        };
-
-        if ty.is_bottom(self.db) {
-            self.builder.emit_unreachable(expression_handle);
-            return Err(Diverged);
-        }
-
-        Ok(result_handle)
+        })
     }
 
     fn lower_block(
@@ -481,7 +474,7 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
     ) -> Lowered {
         let condition_ssa_handle = self.lower_expression(condition_handle)?.unwrap();
 
-        let produces_value = !ty.is_zero_sized(self.db) && !ty.is_bottom(self.db);
+        let produces_value = !ty.is_zero_sized(self.db);
 
         let then_block_handle = self.builder.create_block();
         let else_block_handle = else_branch_handle.map(|_| self.builder.create_block());
@@ -638,7 +631,7 @@ impl<'a, 'db> HirLowerer<'a, 'db> {
         // do NOT seal `body_block_handle` here, as the back-edge hasn't been emitted yet
 
         // create a block parameter if the loop produces a value
-        let produces_value = !ty.is_zero_sized(self.db) && !ty.is_bottom(self.db);
+        let produces_value = !ty.is_zero_sized(self.db);
         let result_parameter_handle =
             produces_value.then(|| self.builder.append_block_parameter(exit_handle, ty));
 

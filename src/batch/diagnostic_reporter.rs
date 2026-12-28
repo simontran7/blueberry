@@ -1,7 +1,8 @@
 use std::path::Path;
 
 use ariadne::{Color, Label, Report, ReportKind, Source};
-use blueberry::core::compiler::{Compiler, Diagnostic, LabelKind, SourceFileKey};
+
+use crate::core::compiler::{Compiler, Diagnostic, LabelKind, SourceFileKey};
 
 pub(crate) struct DiagnosticReporter<'a, 'db> {
     compiler: &'a Compiler<'db>,
@@ -15,15 +16,15 @@ pub(crate) enum Stage {
 }
 
 impl<'a, 'db> DiagnosticReporter<'a, 'db> {
-    /// Creates a reporter for `entry_file` and every file it imports, each named by its path
+    /// Creates a reporter for `root_file` and every file it imports, each named by its path
     /// relative to `project_root`.
     pub(crate) fn new(
         compiler: &'a Compiler<'db>,
         project_root: &Path,
-        entry_file: SourceFileKey,
+        root_file: SourceFileKey,
     ) -> Self {
         let mut files = Vec::new();
-        for file in compiler.reachable_files_from(entry_file) {
+        for file in compiler.reachable_files_from(root_file) {
             let name = compiler
                 .path(file)
                 .strip_prefix(project_root)

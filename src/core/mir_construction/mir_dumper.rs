@@ -110,13 +110,9 @@ impl<'db> MirDumper<'db> {
             ));
         }
         if parameters.is_empty() {
-            format!("block{}:\n", block_handle.index())
+            format!("{}:\n", block_handle.name())
         } else {
-            format!(
-                "block{}({}):\n",
-                block_handle.index(),
-                parameters.join(", ")
-            )
+            format!("{}({}):\n", block_handle.name(), parameters.join(", "))
         }
     }
 
@@ -247,11 +243,11 @@ impl<'db> MirDumper<'db> {
         argument_handles: &[SsaValueHandle],
     ) -> String {
         if argument_handles.is_empty() {
-            format!("block{}", block_handle.index())
+            block_handle.name()
         } else {
             format!(
-                "block{}({})",
-                block_handle.index(),
+                "{}({})",
+                block_handle.name(),
                 Self::dump_ssa_value_names(argument_handles)
             )
         }

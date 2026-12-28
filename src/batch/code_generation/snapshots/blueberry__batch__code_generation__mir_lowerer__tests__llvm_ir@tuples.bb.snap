@@ -1,0 +1,28 @@
+---
+source: src/batch/code_generation/mir_lowerer.rs
+expression: module.print_to_string().to_string()
+input_file: src/batch/code_generation/snapshot_inputs/tuples.bb
+---
+; ModuleID = 'tuples'
+source_filename = "tuples"
+
+define { i32, i1 } @tuples.pair(i32 %0, i1 %1) {
+block0:
+  %tuple = insertvalue { i32, i1 } poison, i32 %0, 0
+  %tuple1 = insertvalue { i32, i1 } %tuple, i1 %1, 1
+  ret { i32, i1 } %tuple1
+}
+
+define i1 @tuples.skip_unit({ i32, i1 } %0) {
+block0:
+  %field = extractvalue { i32, i1 } %0, 1
+  ret i1 %field
+}
+
+define { i32, { i32, i32 } } @tuples.set_nested({ i32, { i32, i32 } } %0, i32 %1) {
+block0:
+  %field = extractvalue { i32, { i32, i32 } } %0, 1
+  %updated_tuple = insertvalue { i32, i32 } %field, i32 %1, 0
+  %updated_tuple1 = insertvalue { i32, { i32, i32 } } %0, { i32, i32 } %updated_tuple, 1
+  ret { i32, { i32, i32 } } %updated_tuple1
+}

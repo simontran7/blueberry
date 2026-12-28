@@ -1,0 +1,7 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+expression: out
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/root_files/main_with_both.bb
+---
+E0417 9: `main` can't have parameters
+E0417 21: `main` has invalid return type `(I32, Bool)`

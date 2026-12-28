@@ -60,6 +60,7 @@ flowchart TD
 2. [Syntactic Analysis](architecture/syntactic-analysis.md): tokens to concrete syntax trees
 3. [Semantic Analysis](architecture/semantic-analysis.md): concrete syntax trees to a typed high-level intermediate representation
 4. [MIR Construction](architecture/mir-construction.md): typed high-level intermediate representation to a mid-level intermediate representation (control-flow graph in SSA form)
+5. [Code Generation](architecture/code-generation.md): mid-level intermediate representation to LLVM IR
 
 ## Testing
 

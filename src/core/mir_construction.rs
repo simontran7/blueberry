@@ -1,11 +1,11 @@
-pub(crate) mod hir_lowerer;
+pub(crate) mod hir_body_lowerer;
 pub(crate) mod mir;
 pub(crate) mod mir_body_builder;
 pub(crate) mod mir_dumper;
 
 use std::sync::Arc;
 
-use crate::core::mir_construction::hir_lowerer::HirLowerer;
+use crate::core::mir_construction::hir_body_lowerer::HirBodyLowerer;
 use crate::core::mir_construction::mir::{MirBody, MirSignature};
 use crate::core::semantic_analysis::name_resolution::definition_list::Definition;
 use crate::core::semantic_analysis::type_checking::types::TyKind;
@@ -63,5 +63,5 @@ pub(crate) fn mir_body_of<'db>(
         return Err(MirLowerError::HasErrors);
     }
     let hir = body::hir_of(db, definition);
-    Ok(Arc::new(HirLowerer::new(db, hir, semantics).lower()))
+    Ok(Arc::new(HirBodyLowerer::new(db, hir, semantics).lower()))
 }

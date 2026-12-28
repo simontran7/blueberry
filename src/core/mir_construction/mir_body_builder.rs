@@ -325,7 +325,7 @@ impl<'db> MirBodyBuilder<'db> {
 
     pub(crate) fn emit_integer_literal(
         &mut self,
-        value: u128,
+        value: i128,
         ty: Ty<'db>,
         source_handle: ExpressionHandle,
     ) -> SsaValueHandle {
@@ -407,15 +407,13 @@ impl<'db> MirBodyBuilder<'db> {
     pub(crate) fn emit_constant(
         &mut self,
         constant: ConstantKey<'db>,
-        ty: Ty<'db>,
+        result_type: Option<Ty<'db>>,
         source_handle: ExpressionHandle,
-    ) -> SsaValueHandle {
+    ) -> Option<SsaValueHandle> {
         let instruction = Instruction::Constant { constant };
-        let instruction_handle = self.add_instruction(instruction, &[ty], source_handle);
-        self.body
-            .instruction(instruction_handle)
-            .first_result()
-            .unwrap()
+        let instruction_handle =
+            self.add_instruction(instruction, result_type.as_slice(), source_handle);
+        self.body.instruction(instruction_handle).first_result()
     }
 
     pub(crate) fn emit_function_address(

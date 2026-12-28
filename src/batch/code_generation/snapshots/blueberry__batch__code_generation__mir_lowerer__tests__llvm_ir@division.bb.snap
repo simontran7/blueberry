@@ -1,0 +1,101 @@
+---
+source: src/batch/code_generation/mir_lowerer.rs
+expression: module.print_to_string().to_string()
+input_file: src/batch/code_generation/snapshot_inputs/division.bb
+---
+; ModuleID = 'division'
+source_filename = "division"
+
+define i32 @division.signed_div(i32 %0, i32 %1) {
+block0:
+  %is_zero = icmp eq i32 %1, 0
+  br i1 %is_zero, label %trap, label %continue
+
+trap:                                             ; preds = %block0
+  call void @llvm.trap()
+  unreachable
+
+continue:                                         ; preds = %block0
+  %is_smallest = icmp eq i32 %0, -2147483648
+  %is_minus_one = icmp eq i32 %1, -1
+  %overflows = and i1 %is_smallest, %is_minus_one
+  br i1 %overflows, label %trap1, label %continue2
+
+trap1:                                            ; preds = %continue
+  call void @llvm.trap()
+  unreachable
+
+continue2:                                        ; preds = %continue
+  %quotient = sdiv i32 %0, %1
+  %remainder = srem i32 %0, %1
+  %is_inexact = icmp ne i32 %remainder, 0
+  %differing_bits = xor i32 %remainder, %1
+  %signs_differ = icmp slt i32 %differing_bits, 0
+  %is_negative_fraction = and i1 %is_inexact, %signs_differ
+  %correction = zext i1 %is_negative_fraction to i32
+  %div = sub i32 %quotient, %correction
+  ret i32 %div
+}
+
+define i32 @division.signed_mod(i32 %0, i32 %1) {
+block0:
+  %is_zero = icmp eq i32 %1, 0
+  br i1 %is_zero, label %trap, label %continue
+
+trap:                                             ; preds = %block0
+  call void @llvm.trap()
+  unreachable
+
+continue:                                         ; preds = %block0
+  %is_smallest = icmp eq i32 %0, -2147483648
+  %is_minus_one = icmp eq i32 %1, -1
+  %overflows = and i1 %is_smallest, %is_minus_one
+  br i1 %overflows, label %trap1, label %continue2
+
+trap1:                                            ; preds = %continue
+  call void @llvm.trap()
+  unreachable
+
+continue2:                                        ; preds = %continue
+  %remainder = srem i32 %0, %1
+  %is_inexact = icmp ne i32 %remainder, 0
+  %differing_bits = xor i32 %remainder, %1
+  %signs_differ = icmp slt i32 %differing_bits, 0
+  %is_negative_fraction = and i1 %is_inexact, %signs_differ
+  %correction = select i1 %is_negative_fraction, i32 %1, i32 0
+  %mod = add i32 %remainder, %correction
+  ret i32 %mod
+}
+
+define i32 @division.unsigned_div(i32 %0, i32 %1) {
+block0:
+  %is_zero = icmp eq i32 %1, 0
+  br i1 %is_zero, label %trap, label %continue
+
+trap:                                             ; preds = %block0
+  call void @llvm.trap()
+  unreachable
+
+continue:                                         ; preds = %block0
+  %div = udiv i32 %0, %1
+  ret i32 %div
+}
+
+define i32 @division.unsigned_mod(i32 %0, i32 %1) {
+block0:
+  %is_zero = icmp eq i32 %1, 0
+  br i1 %is_zero, label %trap, label %continue
+
+trap:                                             ; preds = %block0
+  call void @llvm.trap()
+  unreachable
+
+continue:                                         ; preds = %block0
+  %mod = urem i32 %0, %1
+  ret i32 %mod
+}
+
+; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+declare void @llvm.trap() #0
+
+attributes #0 = { cold noreturn nounwind memory(inaccessiblemem: write) }

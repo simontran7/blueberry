@@ -1,0 +1,18 @@
+---
+source: src/batch/code_generation/mir_lowerer.rs
+expression: module.print_to_string().to_string()
+input_file: src/batch/code_generation/snapshot_inputs/unit_main.bb
+---
+; ModuleID = 'unit_main'
+source_filename = "unit_main"
+
+define void @unit_main.main() {
+block0:
+  ret void
+}
+
+define i32 @main() {
+entry:
+  call void @unit_main.main()
+  ret i32 0
+}

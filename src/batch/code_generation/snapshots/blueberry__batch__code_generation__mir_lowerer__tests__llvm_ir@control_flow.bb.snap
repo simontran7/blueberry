@@ -1,0 +1,96 @@
+---
+source: src/batch/code_generation/mir_lowerer.rs
+expression: module.print_to_string().to_string()
+input_file: src/batch/code_generation/snapshot_inputs/control_flow.bb
+---
+; ModuleID = 'control_flow'
+source_filename = "control_flow"
+
+define i32 @control_flow.without_else(i1 %0) {
+block0:
+  br i1 %0, label %block1, label %block2
+
+block1:                                           ; preds = %block0
+  br label %block2
+
+block2:                                           ; preds = %block1, %block0
+  %phi = phi i32 [ 1, %block0 ], [ 2, %block1 ]
+  ret i32 %phi
+}
+
+define i32 @control_flow.trap_in_branch(i1 %0, i32 %1, i32 %2) {
+block0:
+  br i1 %0, label %block1, label %block2
+
+block1:                                           ; preds = %block0
+  %is_zero = icmp eq i32 %2, 0
+  br i1 %is_zero, label %trap, label %continue
+
+block2:                                           ; preds = %block0
+  br label %block3
+
+block3:                                           ; preds = %block2, %continue
+  %phi = phi i32 [ %div, %continue ], [ 0, %block2 ]
+  ret i32 %phi
+
+trap:                                             ; preds = %block1
+  call void @llvm.trap()
+  unreachable
+
+continue:                                         ; preds = %block1
+  %div = udiv i32 %1, %2
+  br label %block3
+}
+
+define i32 @control_flow.count_down(i32 %0) {
+block0:
+  br label %block1
+
+block1:                                           ; preds = %block5, %block0
+  %phi = phi i32 [ %0, %block0 ], [ %sub, %block5 ]
+  %compare = icmp ugt i32 %phi, 0
+  br i1 %compare, label %block3, label %block4
+
+block3:                                           ; preds = %block1
+  %checked = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %phi, i32 1)
+  %sub = extractvalue { i32, i1 } %checked, 0
+  %overflows = extractvalue { i32, i1 } %checked, 1
+  br i1 %overflows, label %trap, label %continue
+
+block4:                                           ; preds = %block1
+  br label %block2
+
+block5:                                           ; preds = %continue
+  br label %block1
+
+block2:                                           ; preds = %block4
+  ret i32 %phi
+
+trap:                                             ; preds = %block3
+  call void @llvm.trap()
+  unreachable
+
+continue:                                         ; preds = %block3
+  br label %block5
+}
+
+define i1 @control_flow.both(i1 %0, i1 %1) {
+block0:
+  br i1 %0, label %block1, label %block2
+
+block1:                                           ; preds = %block0
+  br label %block2
+
+block2:                                           ; preds = %block1, %block0
+  %phi = phi i1 [ %0, %block0 ], [ %1, %block1 ]
+  ret i1 %phi
+}
+
+; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+declare void @llvm.trap() #0
+
+; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+declare { i32, i1 } @llvm.usub.with.overflow.i32(i32, i32) #1
+
+attributes #0 = { cold noreturn nounwind memory(inaccessiblemem: write) }
+attributes #1 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

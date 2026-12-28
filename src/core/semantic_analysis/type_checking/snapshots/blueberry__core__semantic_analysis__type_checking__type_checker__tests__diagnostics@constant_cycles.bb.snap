@@ -1,0 +1,12 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+expression: out
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/constant_cycles.bb
+---
+E0416 34: the value of constant `A` depends on itself
+E0416 52: the value of constant `B` depends on itself
+E0416 91: the value of constant `ITSELF` depends on itself
+E0416 151: the value of constant `THROUGH` depends on itself
+E0416 253: the value of constant `LOOPING` depends on itself
+E0416 673: the value of constant `C` depends on itself
+E0416 695: the value of constant `D` depends on itself

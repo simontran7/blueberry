@@ -1,0 +1,14 @@
+---
+source: src/core/semantic_analysis/type_checking/type_checker.rs
+expression: out
+input_file: src/core/semantic_analysis/type_checking/snapshot_inputs/comparisons.bb
+---
+E0409 184: cannot compare `(I32, I32)` with `({integer}, {integer})`
+E0409 204: cannot compare `(I32, I32)` with `(I32, I32)`
+E0409 222: cannot compare `(I32, I32)` with `(I32, I32)`
+E0409 239: cannot compare `()` with `()`
+E0409 253: cannot compare `() -> ()` with `() -> ()`
+E0409 312: cannot compare `(I32, I32)` with `{integer}`
+E0305 396: cannot find `missing` in this scope
+E0401 447: mismatched types
+E0401 462: mismatched types

@@ -1,2 +1,3 @@
+mod code_generation;
 mod diagnostic_reporter;
-pub(crate) mod driver;
+pub mod driver;

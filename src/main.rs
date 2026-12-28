@@ -1,9 +1,6 @@
-mod batch;
-mod cli;
-
-use batch::driver;
+use blueberry::batch::driver;
+use blueberry::cli::{Cli, Command};
 use clap::Parser;
-use cli::{Cli, Command};
 
 fn main() {
     match Cli::parse().command {

@@ -66,6 +66,10 @@ pub enum DiagnosticCode {
     E0414,
     /// `return` outside of a function body.
     E0415,
+    /// A constant's value depends on itself.
+    E0416,
+    /// `main` has parameters, or a return type that isn't `()` or `I32`.
+    E0417,
 }
 
 impl fmt::Display for DiagnosticCode {

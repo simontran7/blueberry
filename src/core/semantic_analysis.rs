@@ -11,7 +11,7 @@ use crate::core::module_map::{ModuleMap, ModulePath};
 
 use crate::core::semantic_analysis::ast_lowering::nodes;
 
-use crate::core::semantic_analysis::keys::{BlockKey, DefinitionSource};
+use crate::core::semantic_analysis::keys::{BlockKey, DefinitionSource, FunctionKey};
 
 use crate::core::semantic_analysis::name_resolution::definition_list::{
     Definition, DefinitionList,
@@ -19,8 +19,10 @@ use crate::core::semantic_analysis::name_resolution::definition_list::{
 
 use crate::core::common::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticLabel};
 use crate::core::semantic_analysis::name_resolution::import_list::ImportList;
+use crate::core::semantic_analysis::name_resolution::resolver::Resolution;
 use crate::core::semantic_analysis::name_resolution::scope_tree::ScopeTree;
 use crate::core::semantic_analysis::type_checking::type_expression_resolution::resolve_type_expression;
+use crate::core::semantic_analysis::type_checking::types::{SignedIntTy, Ty, TyKind};
 use crate::core::source_file_key::SourceFileKey;
 use crate::core::syntactic_analysis::cst::RedNode;
 use crate::core::syntactic_analysis::cst::ast::{self, AstNode, File};
@@ -286,6 +288,18 @@ pub(crate) fn module_of<'db>(
     modules.file(db, &ModulePath::from_import_path(db, path))
 }
 
+/// Returns the root file's `main` function, which is the function the program starts with.
+pub(crate) fn main_function_of(db: &dyn crate::Db) -> Option<FunctionKey<'_>> {
+    let root_file = ModuleMap::try_get(db)?.root_file(db)?;
+    top_level_definitions_of(db, root_file)
+        .definitions()
+        .iter()
+        .find_map(|definition| match definition {
+            Definition::Function(key) if key.name(db).text(db) == "main" => Some(*key),
+            _ => None,
+        })
+}
+
 // ---- Diagnostics ----
 /// Returns every semantic error in `file`, in source order.
 pub(crate) fn semantic_diagnostics_of(db: &dyn crate::Db, file: SourceFileKey) -> Vec<Diagnostic> {
@@ -293,6 +307,12 @@ pub(crate) fn semantic_diagnostics_of(db: &dyn crate::Db, file: SourceFileKey) -
     for definition in all_definitions_of(db, file) {
         diagnostics.extend(signature_diagnostics_of(db, definition).iter().cloned());
         diagnostics.extend(body_diagnostics_of(db, definition).iter().cloned());
+        diagnostics.extend(constant_cycle_diagnostic_of(db, definition));
+    }
+    if let Some(main) = main_function_of(db)
+        && main.file(db) == file
+    {
+        diagnostics.extend(main_diagnostics_of(db, main));
     }
     diagnostics.sort_by_key(|diagnostic| diagnostic.range.start());
     diagnostics
@@ -362,6 +382,113 @@ fn body_diagnostics_of<'db>(
         .iter()
         .map(|diagnostic| diagnostic.resolve(db, definition))
         .collect()
+}
+
+/// Reports a constant whose value depends on itself (e.g., `const A: I32 = B;` and
+/// `const B: I32 = A;`).
+fn constant_cycle_diagnostic_of<'db>(
+    db: &'db dyn crate::Db,
+    definition: Definition<'db>,
+) -> Option<Diagnostic> {
+    let Definition::Constant(key) = definition else {
+        return None; // functions may be recursive
+    };
+    if !*depends_on_itself(db, definition) {
+        return None;
+    }
+
+    let name = definition.name(db).text(db);
+    let range = key.to_ast_node(db).name().unwrap().range();
+    Some(Diagnostic::new(
+        DiagnosticCode::E0416,
+        &format!("the value of constant `{name}` depends on itself"),
+        range,
+        vec![DiagnosticLabel::primary(
+            range,
+            format!("computing `{name}` requires its own value"),
+        )],
+    ))
+}
+
+/// Returns whether following the constants and functions that `definition`'s body mentions leads
+/// back to `definition`.
+///
+/// It asks itself the same question about each of them. If that leads back to a definition it's
+/// still working on, salsa detects the cycle, and every definition in it gets
+/// `depends_on_itself_cycle_result` instead.
+#[salsa::tracked(cycle_result = depends_on_itself_cycle_result)]
+fn depends_on_itself<'db>(db: &'db dyn crate::Db, definition: Definition<'db>) -> bool {
+    let semantics = body::semantics_of(db, definition);
+    for (expression_handle, _) in body::hir_of(db, definition).store().expressions() {
+        let mentioned_definition = match semantics.path_resolution(expression_handle) {
+            Some(Resolution::Constant(key)) => Definition::Constant(key),
+            Some(Resolution::Function(key)) => Definition::Function(key),
+            _ => continue,
+        };
+        // the answer is about `mentioned_definition`, so it's ignored. Asking is what finds the cycle.
+        depends_on_itself(db, mentioned_definition);
+    }
+    false
+}
+
+fn depends_on_itself_cycle_result<'db>(
+    _db: &'db dyn crate::Db,
+    _id: salsa::Id,
+    _definition: Definition<'db>,
+) -> bool {
+    true
+}
+
+/// Reports a `main` that can't start a program, because of its parameters or its return type.
+fn main_diagnostics_of<'db>(db: &'db dyn crate::Db, main: FunctionKey<'db>) -> Vec<Diagnostic> {
+    let TyKind::Function {
+        parameters,
+        r#return,
+    } = signature::type_of(db, Definition::Function(main)).kind(db)
+    else {
+        unreachable!("a function's signature type is always a function type");
+    };
+    let node = main.to_ast_node(db);
+    let mut diagnostics = Vec::new();
+
+    if !parameters.is_empty() {
+        let range = node.parameter_list().unwrap().red().range();
+        diagnostics.push(
+            Diagnostic::new(
+                DiagnosticCode::E0417,
+                "`main` can't have parameters",
+                range,
+                vec![DiagnosticLabel::primary(
+                    range,
+                    "nothing passes arguments to `main`",
+                )],
+            )
+            .with_help("remove the parameters"),
+        );
+    }
+
+    let can_be_returned = matches!(
+        r#return.kind(db),
+        TyKind::Signed(SignedIntTy::I32) | TyKind::Bottom | TyKind::Error // an error type is already reported
+    ) || *r#return == Ty::unit(db);
+    if !can_be_returned {
+        let return_type = r#return.display(db);
+        let range = node.return_type_annotation().unwrap().red().range();
+        diagnostics.push(
+            Diagnostic::new(
+                DiagnosticCode::E0417,
+                &format!("`main` has invalid return type `{return_type}`"),
+                range,
+                vec![DiagnosticLabel::primary(
+                    range,
+                    "`main` can only return `()` or `I32`",
+                )],
+            )
+            .with_note("the `I32` that `main` returns is the program's exit code"),
+        );
+    }
+
+    diagnostics
 }
 
 fn file_diagnostics_of(db: &dyn crate::Db, file: SourceFileKey) -> Vec<Diagnostic> {
