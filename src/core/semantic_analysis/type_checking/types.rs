@@ -210,8 +210,8 @@ impl<'db> Ty<'db> {
         matches!(self.kind(db), TyKind::Signed(_))
     }
 
-    /// Whether there's nothing to store for a value of this type, either because the type has only one
-    /// value (e.g., `()`), or because it has none (`Bottom`).
+    /// Returns whether there's nothing to store for a value of this type, either because the type
+    /// has only one value (e.g., `()`), or because it has none (`Bottom`).
     pub(crate) fn is_zero_sized(self, db: &'db dyn crate::Db) -> bool {
         match self.kind(db) {
             TyKind::Bottom => true,

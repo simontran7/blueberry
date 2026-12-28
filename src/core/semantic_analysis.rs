@@ -425,7 +425,8 @@ fn depends_on_itself<'db>(db: &'db dyn crate::Db, definition: Definition<'db>) -
             Some(Resolution::Function(key)) => Definition::Function(key),
             _ => continue,
         };
-        // the answer is about `mentioned_definition`, so it's ignored. Asking is what finds the cycle.
+        // the answer is about `mentioned_definition`, so it's ignored. Asking is what finds the
+        // cycle.
         depends_on_itself(db, mentioned_definition);
     }
     false

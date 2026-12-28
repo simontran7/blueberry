@@ -258,8 +258,8 @@ impl<'a, 'db> HirBodyLowerer<'a, 'db> {
         operand_handle: ExpressionHandle,
         ty: Ty<'db>,
     ) -> Lowered {
-        // Lower a `neg`ated literal (e.g., `-128`) to a single integer. If we lowered `128` first and then
-        // negated it, `-128` would trap as an `I8`, because `128` doesn't fit in one.
+        // Lower a negated literal (e.g., `-128`) to a single integer. If we lowered `128` first and
+        // then negated it, `-128` would trap as an `I8`, because `128` doesn't fit in one.
         if let nodes::UnaryOperator::Negation = operator
             && let nodes::Expression::Integer { magnitude } =
                 self.hir.store().expression(operand_handle)

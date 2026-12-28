@@ -102,7 +102,7 @@ In blueberry, a value is represented as an `SsaValue` struct, which holds the va
 ```rust
 pub(crate) struct SsaValue<'db> {
     ty: Ty<'db>,
-    alias_handle: Option<SsaValueHandle>,
+    alias_target_handle: Option<SsaValueHandle>,
     origin: SsaValueOrigin,
 }
 
@@ -112,7 +112,7 @@ pub(crate) enum SsaValueOrigin {
 }
 ```
 
-`v1` and `v2` are both instruction results, `SsaValueOrigin::InstructionResult(instruction, index)`, where `index` says which of the instruction's results the value is (here, the only result of an `IntegerLiteral`). The `alias_handle` field is covered below, after block parameters.
+`v1` and `v2` are both instruction results, `SsaValueOrigin::InstructionResult(instruction, index)`, where `index` says which of the instruction's results the value is (here, the only result of an `IntegerLiteral`). The `alias_target_handle` field is covered below, after block parameters.
 
 The trouble starts at merge points. The final `x` is `v1` if the `if` was skipped and `v2` if it was taken, and no single assignment says which. The classical fix is a **phi node** at the merge point, `v3 = phi(v1, v2)`, which picks the operand of whichever predecessor ran. Every other instruction computes its results from its operands, but a phi node's result depends on which block jumped to it. So phi nodes have to sit at the top of their block, and every pass has to handle them as a special case.
 
@@ -139,7 +139,7 @@ In blueberry, a block parameter is the other kind of definition. `SsaValueOrigin
 
 Values often come in lists, such as a block's parameters, a terminator's block arguments, a call's arguments, or an instruction's results. Every such list is a `HandleArrayList`, a 4-byte `Copy` handle into the one `HandleArrayListAllocator` the body owns (its `suballocator`). A body has many of these lists and most hold zero to three values, so giving each a `Vec` (24 bytes plus a heap allocation) would take more memory than the values themselves.
 
-A value can also be an alias of another value, which its `alias_handle` points to. SSA construction turns block parameters it finds trivial into aliases (see [SSA Construction](#ssa-construction)), and once the body is lowered, `flush_aliases()` replaces every use of an alias with the value it points to. In the dump, `v4 -> v0` means `v4` is an alias of `v0`.
+A value can also be an alias of another value, which its `alias_target_handle` points to. SSA construction turns block parameters it finds trivial into aliases (see [SSA Construction](#ssa-construction)), and once the body is lowered, `flush_aliases()` replaces every use of an alias with the value it points to. In the dump, `v4 -> v0` means `v4` is an alias of `v0`.
 
 ## HIR Lowering
 

@@ -395,7 +395,7 @@ impl<'db> MirSignature<'db> {
 }
 
 impl BlockHandle {
-    /// Returns the block's name in the MIR dump and in LLVM IR (e.g. `block0`).
+    /// Returns the block's name in the MIR dump and in LLVM IR (e.g., `block0`).
     pub(crate) fn name(self) -> String {
         format!("block{}", self.index())
     }

@@ -78,7 +78,7 @@ An LLVM integer type only has a width. `I32` and `U32` both become `i32`, and `B
 
 | Operation | Signed | Unsigned |
 | --- | --- | --- |
-| `+`, `-`, `*` | `add`, `sub`, `mul` | same |
+| `+`, `-`, `*` | `llvm.sadd.with.overflow`, `ssub`, `smul` | `llvm.uadd.with.overflow`, `usub`, `umul` |
 | `==`, `!=` | `icmp eq`, `icmp ne` | same |
 | `<`, `<=`, `>`, `>=` | `icmp slt`, `sle`, `sgt`, `sge` | `icmp ult`, `ule`, `ugt`, `uge` |
 | `div` | `sdiv`, then a correction | `udiv` |
@@ -335,5 +335,3 @@ block3:
 
 In the MIR, the division and its jump are both in `block1`. In LLVM IR, the jump is in `continue`, so writing `%block1` in the phi node would make the IR invalid. Calling `builder.get_insert_block()` when building the jump gives the right block.
 
-> [!NOTE]
-> Many LLVM tutorials never build phi nodes. They give each variable a stack slot (`alloca`), read and write it with `load` and `store`, and let LLVM's `mem2reg` pass convert the slots to SSA form. Our MIR is already in SSA form, so we can build the phi nodes directly.

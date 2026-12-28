@@ -53,7 +53,7 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         }
     }
 
-    /// `files` are the root file and every file it imports, directly or not.
+    /// Lowers `files`, which are the root file and every file it imports, directly or not.
     pub(crate) fn lower(mut self, files: &[SourceFileKey]) -> Module<'ctx> {
         let definitions: Vec<Definition> = files
             .iter()
@@ -82,9 +82,10 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         self.functions.insert(definition, function);
     }
 
-    /// Returns a definition's name, prefixed with its module's path and the names of the definitions
-    /// it's nested in (e.g., `shapes.circle.area.helper`), so that definitions from different places
-    /// don't share a name, and none is called `main`, which is the entry point's name.
+    /// Returns a definition's name, prefixed with its module's path and the names of the
+    /// definitions it's nested in (e.g., `shapes.circle.area.helper`), so that definitions from
+    /// different places don't share a name, and none is called `main`, which is the entry point's
+    /// name.
     fn qualified_name(&self, definition: Definition<'db>) -> String {
         let name = definition.name(self.db).text(self.db);
         match definition.source(self.db).block() {
@@ -100,8 +101,8 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         }
     }
 
-    /// Generates the function that the operating system starts. It calls the root file's `main`, and
-    /// returns the program's exit code, which is `main`'s result, or 0 if it returns `()`.
+    /// Generates the function that the operating system starts. It calls the root file's `main`,
+    /// and returns the program's exit code, which is `main`'s result, or 0 if it returns `()`.
     fn generate_entry_point(&self) {
         let Some(main) = semantic_analysis::main_function_of(self.db) else {
             return;
@@ -112,8 +113,8 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         let entry_point = self
             .module
             .add_function("main", i32_type.fn_type(&[], false), None);
-        let block = self.context.append_basic_block(entry_point, "entry");
-        self.builder.position_at_end(block);
+        let entry_block = self.context.append_basic_block(entry_point, "entry");
+        self.builder.position_at_end(entry_block);
 
         let call = self
             .builder
@@ -149,10 +150,10 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
 
         // create every block first, so jumps can target later blocks
         for &block_handle in mir.block_handles() {
-            let basic_block = self
+            let block = self
                 .context
                 .append_basic_block(function, &block_handle.name());
-            self.blocks.insert(block_handle, basic_block);
+            self.blocks.insert(block_handle, block);
             if block_handle != mir.entry_block_handle() {
                 self.create_phi_nodes(mir, block_handle);
             }
@@ -276,8 +277,10 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         result_handle: SsaValueHandle,
         value: i128,
     ) {
-        let llvm_ty = self.lower_type(mir.value(result_handle).ty());
-        let constant = llvm_ty.into_int_type().const_int(value as u64, value < 0);
+        let llvm_type = self.lower_type(mir.value(result_handle).ty());
+        // `as u64` keeps a negative number's bits, but not its sign, so the second argument tells
+        // LLVM to read them as a signed number
+        let constant = llvm_type.into_int_type().const_int(value as u64, value < 0);
         self.values.insert(result_handle, constant.into());
     }
 
@@ -295,8 +298,8 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
     ) {
         let operand = self.values[&operand_handle].into_int_value();
         let result = match operator {
-            // Lower `-x` as `0 - x`, and trap if `-x` doesn't fit into `x`'s type. For example, if `x` is an
-            // `I8` holding -128, `-x` would be 128, but the largest `I8` is 127.
+            // Lower `-x` as `0 - x`, and trap if `-x` doesn't fit into `x`'s type. For example, if
+            // `x` is an `I8` holding -128, `-x` would be 128, but the largest `I8` is 127.
             UnaryOperator::Negation => self.lower_checked_arithmetic(
                 BinaryOperator::Sub,
                 mir.value(operand_handle).ty(),
@@ -419,16 +422,19 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
 
     fn lower_call(
         &mut self,
-        result_handle: Option<SsaValueHandle>, // `None` if the function returns a zero-sized value, or never returns
+        result_handle: Option<SsaValueHandle>, // `None` if the result is zero-sized
         callee: Definition<'db>,
         argument_handles: &[SsaValueHandle],
     ) {
-        let callee = self.functions[&callee];
+        let function = self.functions[&callee];
         let arguments: Vec<BasicMetadataValueEnum> = argument_handles
             .iter()
             .map(|argument_handle| self.values[argument_handle].into())
             .collect();
-        let call = self.builder.build_call(callee, &arguments, "call").unwrap();
+        let call = self
+            .builder
+            .build_call(function, &arguments, "call")
+            .unwrap();
         if let Some(result_handle) = result_handle {
             let result = call.try_as_basic_value().unwrap_basic();
             self.values.insert(result_handle, result);
@@ -448,7 +454,7 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
     fn lower_indirect_call(
         &mut self,
         mir: &MirBody<'db>,
-        result_handle: Option<SsaValueHandle>, // `None` if the function returns a zero-sized value, or never returns
+        result_handle: Option<SsaValueHandle>, // `None` if the result is zero-sized
         callee_handle: SsaValueHandle,
         argument_handles: &[SsaValueHandle],
     ) {
@@ -482,9 +488,9 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         block_argument_handles: &[SsaValueHandle],
     ) {
         self.add_phi_operands(destination_handle, block_argument_handles);
-        let destination = self.blocks[&destination_handle];
+        let destination_block = self.blocks[&destination_handle];
         self.builder
-            .build_unconditional_branch(destination)
+            .build_unconditional_branch(destination_block)
             .unwrap();
     }
 
@@ -512,8 +518,8 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         self.builder.position_at_end(self.blocks[&block_handle]);
         let mut phi_nodes = Vec::new();
         for &parameter_handle in mir.block(block_handle).parameters() {
-            let llvm_ty = self.lower_type(mir.value(parameter_handle).ty());
-            let phi_node = self.builder.build_phi(llvm_ty, "phi").unwrap();
+            let llvm_type = self.lower_type(mir.value(parameter_handle).ty());
+            let phi_node = self.builder.build_phi(llvm_type, "phi").unwrap();
             self.values
                 .insert(parameter_handle, phi_node.as_basic_value());
             phi_nodes.push(phi_node);
@@ -527,8 +533,8 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         destination_handle: BlockHandle,
         block_argument_handles: &[SsaValueHandle],
     ) {
-        // The block the jump is in. We can't look it up in `self.blocks`, because that gives the block
-        // the MIR block started in, and a `div` or `mod` may have moved us to a new one since (see
+        // The block the jump is in. We can't look it up in `self.blocks`, because that gives the
+        // block the MIR block started in, and arithmetic may have moved us to a new one since (see
         // `trap_if`).
         let current_block = self.builder.get_insert_block().unwrap();
         let phi_nodes = &self.phi_nodes[&destination_handle];
@@ -575,7 +581,6 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
             .build_int_compare(predicate, lhs, rhs, "compare")
     }
 
-    /// Lowers a `div` or `mod`, which round the quotient down (floor division).
     /// Lowers `+`, `-` or `*`, trapping if the exact answer doesn't fit in the operands' type.
     fn lower_checked_arithmetic(
         &self,
@@ -618,6 +623,7 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         Ok(result)
     }
 
+    /// Lowers a `div` or `mod`, which round the quotient down (floor division).
     fn lower_division(
         &self,
         operator: BinaryOperator,
@@ -625,20 +631,20 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         lhs: IntValue<'ctx>,
         rhs: IntValue<'ctx>,
     ) -> Result<IntValue<'ctx>, BuilderError> {
-        let operand_llvm_ty = rhs.get_type(); // can also be lhs.get_type()
+        let operand_llvm_type = rhs.get_type(); // can also be lhs.get_type()
 
         // case 1: divisor is 0
         let is_zero = self.builder.build_int_compare(
             IntPredicate::EQ,
             rhs,
-            operand_llvm_ty.const_zero(),
+            operand_llvm_type.const_zero(),
             "is_zero",
         )?;
         self.trap_if(is_zero)?;
 
         if operand_ty.is_signed(self.db) {
             let smallest_int =
-                operand_llvm_ty.const_int(1 << (operand_llvm_ty.get_bit_width() - 1), false);
+                operand_llvm_type.const_int(1 << (operand_llvm_type.get_bit_width() - 1), false);
             let is_smallest = self.builder.build_int_compare(
                 IntPredicate::EQ,
                 lhs,
@@ -649,7 +655,7 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
             let is_minus_one = self.builder.build_int_compare(
                 IntPredicate::EQ,
                 rhs,
-                operand_llvm_ty.const_all_ones(),
+                operand_llvm_type.const_all_ones(),
                 "is_minus_one",
             )?;
 
@@ -667,32 +673,31 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
             (BinaryOperator::Div, true) => {
                 let quotient = self.builder.build_int_signed_div(lhs, rhs, "quotient")?;
 
-                // LLVM truncates, but we want to round down. They differ only when the exact answer is a negative fraction.
-                // If it's not a negative fraction, we just end up adding 0.
+                // LLVM truncates, but we want to round down. They differ only when the exact answer
+                // is a negative fraction. If it isn't, we just end up subtracting 0.
                 let remainder = self.builder.build_int_signed_rem(lhs, rhs, "remainder")?;
                 let raw_correction = self.is_negative_fraction(remainder, rhs)?;
                 let extended_correction = self.builder.build_int_z_extend(
-                    // zero extend the correcting bit
                     raw_correction,
-                    operand_llvm_ty,
+                    operand_llvm_type,
                     "correction",
                 )?;
 
                 self.builder
-                    .build_int_sub(quotient, extended_correction, "div") // apply the correction bit 
+                    .build_int_sub(quotient, extended_correction, "div")
             }
             (BinaryOperator::Mod, true) => {
                 let remainder = self.builder.build_int_signed_rem(lhs, rhs, "remainder")?;
 
-                // LLVM truncates, but we want to round down. They differ only when the exact answer is a negative fraction.
-                // If it's not a negative fraction, we just end up adding 0.
+                // LLVM truncates, but we want to round down. They differ only when the exact answer
+                // is a negative fraction. If it isn't, we just end up adding 0.
                 let raw_correction = self.is_negative_fraction(remainder, rhs)?;
                 let extended_correction = self
                     .builder
                     .build_select(
                         raw_correction,
                         rhs,
-                        operand_llvm_ty.const_zero(),
+                        operand_llvm_type.const_zero(),
                         "correction",
                     )?
                     .into_int_value();
@@ -703,9 +708,9 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         }
     }
 
-    /// Returns whether the exact quotient is a negative fraction (e.g., -3.5), which LLVM rounds up
-    /// to instead of down (e.g., -3.5 is rounded by LLVM to -3 instead of down as we want to -4).
-    /// The exact quotient is a negative fraction if the remainder is nonzero and the remainder's sign differs from the divisor's.
+    /// Returns whether the exact quotient is a negative fraction, which LLVM rounds up, while we
+    /// want to round it down (e.g., LLVM rounds -3.5 to -3, and we want -4). It is one if the
+    /// remainder is nonzero, and its sign differs from the divisor's.
     fn is_negative_fraction(
         &self,
         remainder: IntValue<'ctx>,
@@ -759,16 +764,18 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         parameter_types: &[Ty<'db>],
         return_type: Ty<'db>,
     ) -> FunctionType<'ctx> {
-        let parameter_types: Vec<BasicMetadataTypeEnum> = parameter_types
+        let parameter_llvm_types: Vec<BasicMetadataTypeEnum> = parameter_types
             .iter()
             .filter(|parameter_ty| !parameter_ty.is_zero_sized(self.db))
             .map(|&parameter_ty| self.lower_type(parameter_ty).into())
             .collect();
         if return_type.is_zero_sized(self.db) {
-            self.context.void_type().fn_type(&parameter_types, false)
+            self.context
+                .void_type()
+                .fn_type(&parameter_llvm_types, false)
         } else {
             self.lower_type(return_type)
-                .fn_type(&parameter_types, false)
+                .fn_type(&parameter_llvm_types, false)
         }
     }
 
@@ -788,12 +795,12 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
                 self.context.i64_type().into()
             }
             TyKind::Tuple(element_types) => {
-                let field_types: Vec<BasicTypeEnum> = element_types
+                let field_llvm_types: Vec<BasicTypeEnum> = element_types
                     .iter()
                     .filter(|element_ty| !element_ty.is_zero_sized(self.db))
                     .map(|&element_ty| self.lower_type(element_ty))
                     .collect();
-                self.context.struct_type(&field_types, false).into()
+                self.context.struct_type(&field_llvm_types, false).into()
             }
             // a function's value is its address
             TyKind::Function { .. } => self.context.ptr_type(AddressSpace::default()).into(),
@@ -807,8 +814,6 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     use super::*;
     use crate::core::compiler::{BlueberryDatabase, Compiler};
 
