@@ -125,7 +125,7 @@ impl<'a, 'db> HirBodyLowerer<'a, 'db> {
             ))),
             nodes::Expression::Integer { magnitude } => {
                 Ok(Some(self.builder.emit_integer_literal(
-                    magnitude.unwrap() as i128,
+                    i128::try_from(magnitude.unwrap()).unwrap(),
                     ty,
                     expression_handle,
                 )))
@@ -148,7 +148,7 @@ impl<'a, 'db> HirBodyLowerer<'a, 'db> {
                     ty,
                 )
             }
-            nodes::Expression::Path(_) => self.lower_path(expression_handle, ty),
+            nodes::Expression::Path(_) => Ok(self.lower_path(expression_handle, ty)),
             nodes::Expression::Assignment {
                 target_handle,
                 value_handle,
@@ -264,7 +264,7 @@ impl<'a, 'db> HirBodyLowerer<'a, 'db> {
             && let nodes::Expression::Integer { magnitude } =
                 self.hir.store().expression(operand_handle)
         {
-            let value = -(magnitude.unwrap() as i128);
+            let value = -i128::try_from(magnitude.unwrap()).unwrap();
             return Ok(Some(self.builder.emit_integer_literal(
                 value,
                 ty,
@@ -312,30 +312,33 @@ impl<'a, 'db> HirBodyLowerer<'a, 'db> {
         }
     }
 
-    fn lower_path(&mut self, expression_handle: ExpressionHandle, ty: Ty<'db>) -> Lowered {
+    fn lower_path(
+        &mut self,
+        expression_handle: ExpressionHandle,
+        ty: Ty<'db>,
+    ) -> Option<SsaValueHandle> {
         match self.semantics.path_resolution(expression_handle).unwrap() {
             Resolution::Local(binding_handle) => {
                 if ty.is_zero_sized(self.db) {
-                    return Ok(None);
+                    return None;
                 }
-                Ok(Some(self.builder.read_variable(binding_handle)))
+                Some(self.builder.read_variable(binding_handle))
             }
             Resolution::Constant(constant) => {
                 // Using a `()` constant does nothing, so we skip it.
                 // Using a `Bottom` constant never returns, so we have to emit it.
                 if ty.is_zero_sized(self.db) && !ty.is_bottom(self.db) {
-                    return Ok(None);
+                    return None;
                 }
                 let result_type = (!ty.is_bottom(self.db)).then_some(ty);
-                Ok(self
-                    .builder
-                    .emit_constant(constant, result_type, expression_handle))
+                self.builder
+                    .emit_constant(constant, result_type, expression_handle)
             }
-            Resolution::Function(function) => Ok(Some(self.builder.emit_function_address(
+            Resolution::Function(function) => Some(self.builder.emit_function_address(
                 function,
                 ty,
                 expression_handle,
-            ))),
+            )),
             Resolution::Module(_) => {
                 unreachable!("semantic analysis already rejects modules used as values")
             }
@@ -525,7 +528,7 @@ impl<'a, 'db> HirBodyLowerer<'a, 'db> {
                     _ => self
                         .builder
                         .emit_jump(merge_block_handle, &[], expression_handle),
-                };
+                }
                 merge_has_predecessor = true;
             }
         } else {
@@ -585,7 +588,7 @@ impl<'a, 'db> HirBodyLowerer<'a, 'db> {
                 expression_handle,
             ),
             _ => unreachable!("short-circuit expressions can only contain `and` or `or` operators"),
-        };
+        }
 
         self.builder.add_block(rhs_block_handle);
         self.builder.seal_block(rhs_block_handle);

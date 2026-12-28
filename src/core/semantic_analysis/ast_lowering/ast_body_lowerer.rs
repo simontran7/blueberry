@@ -252,8 +252,7 @@ impl<'db> AstBodyLowerer<'db> {
                 let name_token = let_statement.name();
                 let name = name_token
                     .as_ref()
-                    .map(|token| token.lexeme().to_string())
-                    .unwrap_or_default();
+                    .map_or_default(|token| token.lexeme().to_string());
                 let name_range = name_token
                     .as_ref()
                     .map_or_else(|| let_statement.red().range(), RedToken::range);
@@ -313,8 +312,7 @@ impl<'db> AstBodyLowerer<'db> {
                 let name_token = parameter.name();
                 let name = name_token
                     .as_ref()
-                    .map(|token| token.lexeme().to_string())
-                    .unwrap_or_default();
+                    .map_or_default(|token| token.lexeme().to_string());
                 let name_range = name_token
                     .as_ref()
                     .map_or_else(|| parameter.red().range(), RedToken::range);

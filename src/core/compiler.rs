@@ -22,6 +22,10 @@ pub struct Compiler<'db> {
 
 impl<'db> Compiler<'db> {
     /// Loads every module under `project_root`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a directory under `project_root` can't be read.
     pub fn load_all(db: &'db dyn crate::Db, project_root: &FilePath) -> io::Result<Self> {
         ModuleMap::load_all(db, project_root)?;
         Ok(Self { db })
@@ -29,6 +33,10 @@ impl<'db> Compiler<'db> {
 
     /// Loads only `root_file_path` (a path relative to `project_root`) and the files it imports,
     /// directly or not.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the root file can't be read.
     pub fn load_reachable(
         db: &'db dyn crate::Db,
         project_root: &FilePath,
@@ -39,6 +47,7 @@ impl<'db> Compiler<'db> {
     }
 
     /// Finds a file by its path relative to the project root.
+    #[must_use]
     pub fn file(&self, relative_path: &FilePath) -> Option<SourceFileKey> {
         let modules = ModuleMap::try_get(self.db)?;
         let module_path = ModulePath::from_file_path(relative_path);
@@ -46,6 +55,7 @@ impl<'db> Compiler<'db> {
     }
 
     /// Returns `file`, then every file it imports, directly or not, each once.
+    #[must_use]
     pub fn reachable_files_from(&self, file: SourceFileKey) -> Vec<SourceFileKey> {
         let mut reachable_files = Vec::new();
         let mut queue = VecDeque::from([file]);
@@ -66,26 +76,32 @@ impl<'db> Compiler<'db> {
         reachable_files
     }
 
+    #[must_use]
     pub fn path(&self, file: SourceFileKey) -> &'db FilePath {
         file.path(self.db)
     }
 
+    #[must_use]
     pub fn contents(&self, file: SourceFileKey) -> &'db str {
         file.contents(self.db)
     }
 
+    #[must_use]
     pub fn lexical_diagnostics(&self, file: SourceFileKey) -> Vec<Diagnostic> {
         lexical_diagnostics_of(self.db, file).to_vec()
     }
 
+    #[must_use]
     pub fn syntax_diagnostics(&self, file: SourceFileKey) -> Vec<Diagnostic> {
         syntax_diagnostics_of(self.db, file).to_vec()
     }
 
+    #[must_use]
     pub fn semantic_diagnostics(&self, file: SourceFileKey) -> Vec<Diagnostic> {
         semantic_diagnostics_of(self.db, file)
     }
 
+    #[must_use]
     pub fn dump_tokens(&self, file: SourceFileKey) -> String {
         TokenDumper::new(
             file.contents(self.db),
@@ -94,14 +110,17 @@ impl<'db> Compiler<'db> {
         .dump()
     }
 
+    #[must_use]
     pub fn dump_cst(&self, file: SourceFileKey) -> String {
         CstDumper::new(cst_of(self.db, file)).dump()
     }
 
+    #[must_use]
     pub fn dump_hir(&self, file: SourceFileKey) -> String {
         HirDumper::new(self.db, file).dump()
     }
 
+    #[must_use]
     pub fn dump_mir(&self, file: SourceFileKey) -> String {
         MirDumper::new(self.db, file).dump()
     }

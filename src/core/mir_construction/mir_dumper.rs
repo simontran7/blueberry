@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fmt::Write;
 
 use crate::core::common::handle_collections::Handle;
 use crate::core::mir_construction::mir::{
@@ -79,10 +80,12 @@ impl<'db> MirDumper<'db> {
 
             // print the instructions inside the block, and the instruction result's aliases (if any)
             for &instruction_handle in body.block(block_handle).instructions() {
-                dump.push_str(&format!(
-                    "    {}\n",
+                writeln!(
+                    dump,
+                    "    {}",
                     self.dump_instruction(body, instruction_handle)
-                ));
+                )
+                .unwrap();
                 for &result_handle in body.instruction(instruction_handle).results() {
                     dump.push_str(&Self::dump_aliases(&mut aliases, result_handle));
                 }
@@ -229,11 +232,13 @@ impl<'db> MirDumper<'db> {
     ) -> String {
         let mut dump = String::new();
         for alias_handle in aliases.remove(&target_handle).unwrap_or_default() {
-            dump.push_str(&format!(
-                "    v{} -> v{}\n",
+            writeln!(
+                dump,
+                "    v{} -> v{}",
                 alias_handle.index(),
                 target_handle.index()
-            ));
+            )
+            .unwrap();
         }
         dump
     }

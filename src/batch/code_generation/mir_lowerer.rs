@@ -88,16 +88,13 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
     /// name.
     fn qualified_name(&self, definition: Definition<'db>) -> String {
         let name = definition.name(self.db).text(self.db);
-        match definition.source(self.db).block() {
-            Some(block_key) => {
-                let owner_name = self.qualified_name(block_key.owner(self.db));
-                format!("{owner_name}.{name}")
-            }
-            None => {
-                let modules = ModuleMap::try_get(self.db).unwrap();
-                let module_path = modules.path(self.db, definition.file(self.db)).unwrap();
-                format!("{}.{}", module_path.segments().join("."), name)
-            }
+        if let Some(block_key) = definition.source(self.db).block() {
+            let owner_name = self.qualified_name(block_key.owner(self.db));
+            format!("{owner_name}.{name}")
+        } else {
+            let modules = ModuleMap::try_get(self.db).unwrap();
+            let module_path = modules.path(self.db, definition.file(self.db)).unwrap();
+            format!("{}.{}", module_path.segments().join("."), name)
         }
     }
 
@@ -171,10 +168,10 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         let instruction = mir.instruction(instruction_handle);
         match instruction.kind() {
             InstructionRef::IntegerLiteral { value } => {
-                self.lower_integer_literal(mir, instruction.first_result().unwrap(), value)
+                self.lower_integer_literal(mir, instruction.first_result().unwrap(), value);
             }
             InstructionRef::BooleanLiteral { value } => {
-                self.lower_boolean_literal(instruction.first_result().unwrap(), value)
+                self.lower_boolean_literal(instruction.first_result().unwrap(), value);
             }
             InstructionRef::Unary {
                 operator,
@@ -196,7 +193,7 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
                 rhs_handle,
             ),
             InstructionRef::Tuple { element_handles } => {
-                self.lower_tuple(mir, instruction.first_result().unwrap(), element_handles)
+                self.lower_tuple(mir, instruction.first_result().unwrap(), element_handles);
             }
             InstructionRef::ExtractField {
                 operand_handle,
@@ -232,7 +229,7 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
                 argument_handles,
             ),
             InstructionRef::FunctionAddress { function } => {
-                self.lower_function_address(instruction.first_result().unwrap(), function)
+                self.lower_function_address(instruction.first_result().unwrap(), function);
             }
             InstructionRef::IndirectCall {
                 callee_and_argument_handles: [callee_handle, argument_handles @ ..],
@@ -263,7 +260,7 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
                 self.builder.build_unreachable().unwrap();
             }
             InstructionRef::Return { output_handles } => {
-                self.lower_return(output_handles.first().copied())
+                self.lower_return(output_handles.first().copied());
             }
             InstructionRef::IndirectCall {
                 callee_and_argument_handles: [],
@@ -280,6 +277,7 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         let llvm_type = self.lower_type(mir.value(result_handle).ty());
         // `as u64` keeps a negative number's bits, but not its sign, so the second argument tells
         // LLVM to read them as a signed number
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let constant = llvm_type.into_int_type().const_int(value as u64, value < 0);
         self.values.insert(result_handle, constant.into());
     }
@@ -360,7 +358,7 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
             let element = self.values[element_handle];
             tuple = self
                 .builder
-                .build_insert_value(tuple, element, index as u32, "tuple")
+                .build_insert_value(tuple, element, u32::try_from(index).unwrap(), "tuple")
                 .unwrap()
                 .into_struct_value();
         }
@@ -414,10 +412,11 @@ impl<'ctx, 'db> MirLowerer<'ctx, 'db> {
         let TyKind::Tuple(element_types) = tuple_ty.kind(self.db) else {
             unreachable!("only tuples have fields");
         };
-        element_types[..index as usize]
+        let struct_index = element_types[..index as usize]
             .iter()
             .filter(|element_ty| !element_ty.is_zero_sized(self.db))
-            .count() as u32
+            .count();
+        u32::try_from(struct_index).unwrap()
     }
 
     fn lower_call(

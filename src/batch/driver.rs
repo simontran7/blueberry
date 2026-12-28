@@ -15,6 +15,10 @@ use crate::core::compiler::{BlueberryDatabase, Compiler, SourceFileKey};
 use crate::core::semantic_analysis;
 
 /// Builds the program that starts from the file at `path`, and writes it to the current directory.
+///
+/// # Panics
+///
+/// Panics if `path` has no file name (e.g., `..`).
 pub fn build(path: &Path, emit: &[EmitKind]) {
     let start = Instant::now();
     let program_name = path.file_stem().unwrap().to_string_lossy();
@@ -28,6 +32,10 @@ pub fn build(path: &Path, emit: &[EmitKind]) {
 }
 
 /// Builds the program that starts from the file at `path`, runs it, and exits with its exit code.
+///
+/// # Panics
+///
+/// Panics if `path` has no file name (e.g., `..`).
 pub fn run(path: &Path, emit: &[EmitKind]) {
     let program_name = path.file_stem().unwrap().to_string_lossy();
     let program_path =
@@ -49,6 +57,10 @@ pub fn run(path: &Path, emit: &[EmitKind]) {
 }
 
 /// Reports the errors in the program that starts from the file at `path`, without writing files.
+///
+/// # Panics
+///
+/// Panics if `path` has no file name (e.g., `..`).
 pub fn check(path: &Path, emit: &[EmitKind]) {
     let start = Instant::now();
     let program_name = path.file_stem().unwrap().to_string_lossy();

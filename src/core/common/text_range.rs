@@ -42,6 +42,7 @@ impl AbsoluteTextRange {
         Self { start, end }
     }
 
+    #[must_use]
     pub fn start(self) -> TextOffset {
         self.start
     }
